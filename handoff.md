@@ -11,6 +11,8 @@ Android home-inventory app (Jetpack Compose, MVVM). Facts → Status → To Do �
 - Verify: `Set-Location -LiteralPath 'C:\Users\Vitaliy\LLM\LLM-Code'; .\gradlew compileDebugKotlin testDebugUnitTest assembleDebug --offline`
 - **GitHub (Primary)**: All code maintained at https://github.com/GuyInAThong/Stock-APP-LLM — clone & pull to sync locally.
 - **APK Releases**: Published on GitHub Releases: https://github.com/GuyInAThong/Stock-APP-LLM/releases (84.5 MB, never in repo—`.gitignore` enforces). Download latest APK there.
+- **Build & Deploy**: Build locally `.\\gradlew assembleDebug` → APK at `app/build/outputs/apk/debug/app-debug.apk` (84.46 MB). Upload to GitHub Release (see `RELEASES.md`). Never commit APK.
+
 - **Workflow**: Make changes locally → `git commit -m "..."` → `git push origin master` → (optional) create Release on GitHub → upload APK as asset.
 
 - After a passing build, copy `app\build\outputs\apk\debug\app-debug.apk` to `C:\Users\Vitaliy\LLM\LLM-Code\app-debug.apk`.
