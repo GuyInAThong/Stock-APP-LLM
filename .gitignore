@@ -21,4 +21,7 @@ app/build/
 build/
 
 # Screenshots
-Screenshot_*.jpg
+*.jpg
+*.jpeg
+*.JPG
+*.JPEG
