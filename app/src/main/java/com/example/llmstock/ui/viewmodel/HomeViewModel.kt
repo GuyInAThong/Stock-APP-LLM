@@ -1,0 +1,125 @@
+package com.example.llmstock.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.llmstock.data.SettingsManager
+import com.example.llmstock.data.model.Category
+import com.example.llmstock.data.model.ExpiryStatus
+import com.example.llmstock.data.model.Item
+import com.example.llmstock.data.model.Location
+import com.example.llmstock.data.repository.StockRepository
+import com.example.llmstock.data.sync.SyncResult
+import com.example.llmstock.util.IsoDate
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class LocationSummary(
+    val location: Location,
+    val totalCount: Int,
+    val outOfStockCount: Int
+)
+
+data class HomeUiState(
+    val locationSummaries: List<LocationSummary> = Location.entries.map {
+        LocationSummary(it, 0, 0)
+    },
+    val outOfStockCount: Int = 0,
+    val totalItemsCount: Int = 0,
+    val searchQuery: String = "",
+    val searchResults: List<Item> = emptyList(),
+    /** Expired or inside the warning window, soonest first. Shown above the rooms so it is seen first. */
+    val useSoonItems: List<Item> = emptyList(),
+    val expiryLeadDays: Int = ExpiryStatus.DEFAULT_LEAD_DAYS,
+    /** Today as ISO text, carried in state so the cards and the filter agree on the same day. */
+    val today: String = "",
+    val isSyncing: Boolean = false,
+    val syncMessage: String? = null,
+    val hasB2Credentials: Boolean = false
+)
+
+@HiltViewModel
+class HomeViewModel @Inject constructor(
+    private val repository: StockRepository,
+    settingsManager: SettingsManager
+) : ViewModel() {
+
+    private val _searchQuery = MutableStateFlow("")
+    private val _isSyncing = MutableStateFlow(false)
+    private val _syncMessage = MutableStateFlow<String?>(null)
+
+    val uiState: StateFlow<HomeUiState> = combine(
+        repository.getAllItems(),
+        _searchQuery,
+        _isSyncing,
+        _syncMessage,
+        settingsManager.appSettingsFlow
+    ) { items, query, isSyncing, syncMessage, settings ->
+        val summaries = Location.entries.map { loc ->
+            val locItems = items.filter { it.location.equals(loc.name, ignoreCase = true) }
+            LocationSummary(
+                location = loc,
+                totalCount = locItems.size,
+                outOfStockCount = locItems.count { it.isOutOfStock }
+            )
+        }
+        val trimmed = query.trim()
+        val filtered = if (trimmed.isBlank()) {
+            emptyList()
+        } else {
+            items.filter { item ->
+                item.name.contains(trimmed, ignoreCase = true) ||
+                    (item.barcode?.contains(trimmed, ignoreCase = true) == true) ||
+                    Category.matches(item.category, trimmed)
+            }
+        }
+        val today = IsoDate.today()
+        val leadDays = settings.expiryLeadDays
+        HomeUiState(
+            locationSummaries = summaries,
+            outOfStockCount = items.count { it.isOutOfStock },
+            totalItemsCount = items.size,
+            searchQuery = query,
+            searchResults = filtered,
+            useSoonItems = items
+                .filter { it.quantity > 0 && it.needsAttention(today, leadDays) }
+                .sortedBySoonestExpiry(),
+            expiryLeadDays = leadDays,
+            today = today,
+            isSyncing = isSyncing,
+            syncMessage = syncMessage,
+            hasB2Credentials = settings.hasB2Credentials
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = HomeUiState()
+    )
+
+    fun onSearchQueryChange(query: String) {
+        _searchQuery.value = query
+    }
+
+    fun triggerSync() {
+        if (_isSyncing.value) return
+        viewModelScope.launch {
+            _isSyncing.value = true
+            _syncMessage.value = null
+            _syncMessage.value = when (val result = repository.syncWithBackblaze()) {
+                is SyncResult.Success -> "Synced ${result.syncedCount} items"
+                SyncResult.MissingCredentials -> "Configure Backblaze B2 credentials in Settings"
+                is SyncResult.Error -> result.message
+            }
+            _isSyncing.value = false
+        }
+    }
+
+    fun clearSyncMessage() {
+        _syncMessage.value = null
+    }
+}

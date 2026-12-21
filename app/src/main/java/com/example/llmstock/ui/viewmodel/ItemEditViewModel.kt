@@ -1,0 +1,436 @@
+package com.example.llmstock.ui.viewmodel
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.llmstock.api.BarcodeLookupService
+import com.example.llmstock.api.LookupSource
+import com.example.llmstock.data.local.StoreListConverter
+import com.example.llmstock.data.model.Batch
+import com.example.llmstock.data.model.Category
+import com.example.llmstock.data.model.DateType
+import com.example.llmstock.data.model.FreshnessDefaults
+import com.example.llmstock.util.IsoDate
+import com.example.llmstock.data.model.assignDatedUnits
+import com.example.llmstock.data.model.trimBatchesToTotal
+import com.example.llmstock.data.model.updateBatchDates
+import com.example.llmstock.data.model.Item
+import com.example.llmstock.data.model.Location
+import com.example.llmstock.data.model.Store
+import com.example.llmstock.data.model.SubLocation
+import com.example.llmstock.data.repository.StockRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.UUID
+import javax.inject.Inject
+
+data class ItemEditUiState(
+    val id: String? = null,
+    val isNewItem: Boolean = true,
+    val name: String = "",
+    val barcode: String = "",
+    val quantity: Int = 1,
+    val minQuantity: Int = 0,
+    val location: Location = Location.FRIDGE,
+    /** Exact spot inside [location]; null = not set. Cleared when the location changes to another one. */
+    val subLocation: SubLocation? = null,
+    val category: String = "",
+    val stores: List<Store> = emptyList(),
+    val imageUrl: String? = null,
+    val onlineImageUrl: String? = null,
+    /** Carried through unchanged so saving the form never drops an item's expiry batches. */
+    val batches: List<Batch>? = null,
+    /** Freshness period for undated products; null = category default. Edited in the item editor and in Settings. */
+    val freshDays: Int? = null,
+    /** Undated units the item already had when it was opened; those are grandfathered, new ones are not. */
+    val originalUntracked: Int = 0,
+    val expiryError: Boolean = false,
+    val selectedOnlineImage: String? = null,
+    val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
+    val isDeleted: Boolean = false,
+    val nameError: Boolean = false,
+    val lookupInProgress: Boolean = false,
+    val lookupResult: OpenFoodFactsLookupResult? = null,
+    val onlineImages: List<String> = emptyList(),
+    val showingOnlineImages: Boolean = false
+)
+
+/** Units in the form that belong to no dated batch. */
+val ItemEditUiState.untrackedQuantity: Int
+    get() = (quantity - batches.orEmpty().sumOf { it.quantity }).coerceAtLeast(0)
+
+/**
+ * Expiry dates are mandatory, but undated units that already existed (legacy stock) are grandfathered:
+ * saving is only blocked when the form would add more undated units than the item had when opened.
+ */
+val ItemEditUiState.hasUnacceptableUndatedUnits: Boolean
+    get() = untrackedQuantity > originalUntracked
+
+sealed class OpenFoodFactsLookupResult {
+    data class Success(
+        val productName: String?,
+        val imageUrl: String?,
+        val brands: String?,
+        val quantity: String?,
+        val isApplied: Boolean = false,
+        /** Catalog the product came from; shown so the user knows how far to trust the name. */
+        val source: LookupSource = LookupSource.OPEN_FOOD_FACTS
+    ) : OpenFoodFactsLookupResult()
+    data object NotFound : OpenFoodFactsLookupResult()
+    data class Error(val message: String) : OpenFoodFactsLookupResult()
+}
+
+@HiltViewModel
+class ItemEditViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val repository: StockRepository,
+    private val barcodeLookup: BarcodeLookupService
+) : ViewModel() {
+
+    private val itemIdArg: String? = savedStateHandle.get<String>("itemId")
+    private val initialLocationArg: String? = savedStateHandle.get<String>("location")
+    private val initialBarcodeArg: String? = savedStateHandle.get<String>("barcode")
+
+    private val _uiState = MutableStateFlow(ItemEditUiState())
+    val uiState: StateFlow<ItemEditUiState> = _uiState.asStateFlow()
+
+    private var lookupJob: Job? = null
+
+    init {
+        if (!itemIdArg.isNullOrBlank() && itemIdArg != "new") {
+            loadItem(itemIdArg)
+        } else {
+            val defaultLoc = initialLocationArg?.let { Location.fromString(it) } ?: Location.FRIDGE
+            val initialBarcode = initialBarcodeArg.orEmpty()
+            _uiState.update {
+                it.copy(
+                    isNewItem = true,
+                    location = defaultLoc,
+                    barcode = initialBarcode
+                )
+            }
+            if (initialBarcode.isNotBlank()) {
+                lookupBarcodeOnline(initialBarcode)
+            }
+        }
+    }
+
+    private fun loadItem(id: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            val existing = repository.getItemById(id)
+            if (existing != null) {
+                val loadedLocation = Location.fromString(existing.location) ?: Location.FRIDGE
+                _uiState.update {
+                    it.copy(
+                        id = existing.id,
+                        isNewItem = false,
+                        name = existing.name,
+                        barcode = existing.barcode.orEmpty(),
+                        quantity = existing.quantity,
+                        minQuantity = existing.minQuantity,
+                        location = loadedLocation,
+                        subLocation = SubLocation.validFor(loadedLocation, SubLocation.fromKey(existing.subLocation)),
+                        category = existing.category.orEmpty(),
+                        stores = existing.storeList,
+                        imageUrl = existing.imageUrl,
+                        onlineImageUrl = existing.onlineImageUrl,
+                        batches = existing.batches,
+                        freshDays = existing.freshDays,
+                        originalUntracked = existing.untrackedQuantity,
+                        isLoading = false
+                    )
+                }
+            } else {
+                _uiState.update { it.copy(isLoading = false) }
+            }
+        }
+    }
+
+    fun onNameChange(value: String) {
+        _uiState.update { it.copy(name = value, nameError = false) }
+    }
+
+    fun onBarcodeChange(value: String) {
+        _uiState.update { it.copy(barcode = value) }
+        val trimmed = value.trim()
+        if (trimmed.length >= 8) {
+            lookupBarcodeOnline(trimmed, debounceMs = 350L)
+        } else if (trimmed.isEmpty()) {
+            lookupJob?.cancel()
+            _uiState.update {
+                it.copy(
+                    lookupInProgress = false,
+                    lookupResult = null,
+                    onlineImages = emptyList(),
+                    showingOnlineImages = false
+                )
+            }
+        }
+    }
+
+    fun onBarcodeScanned(barcode: String) {
+        val trimmed = barcode.trim()
+        _uiState.update { it.copy(barcode = trimmed) }
+        if (trimmed.isNotBlank()) {
+            lookupBarcodeOnline(trimmed, debounceMs = 0L)
+        }
+    }
+
+    fun onQuantityChange(value: Int) {
+        setQuantity(value)
+    }
+
+    /** Changes the total and keeps batches consistent (a lower total trims the soonest-expiring batches first). */
+    private fun setQuantity(value: Int) {
+        _uiState.update {
+            val total = value.coerceAtLeast(0)
+            it.copy(quantity = total, batches = trimBatchesToTotal(it.batches, total), expiryError = false)
+        }
+    }
+
+    /** Text-field input for the freshness period: digits only, blank clears it, capped at the maximum. */
+    fun onFreshDaysChange(text: String) {
+        val digits = text.filter { it.isDigit() }.take(4)
+        val value = digits.toIntOrNull()?.takeIf { it > 0 }?.coerceAtMost(FreshnessDefaults.MAX_DAYS)
+        _uiState.update { it.copy(freshDays = value) }
+    }
+
+    /** Gives [units] of the currently undated units an estimated date: today + the freshness period. */
+    fun assignEstimatedExpiry(units: Int) {
+        val state = _uiState.value
+        val days = state.freshDays ?: FreshnessDefaults.forCategory(state.category) ?: return
+        val today = IsoDate.today()
+        val until = IsoDate.addDays(today, days) ?: return
+        _uiState.update {
+            val result = assignDatedUnits(
+                it.quantity, it.batches, units.coerceAtMost(it.untrackedQuantity), until, DateType.ESTIMATED, today
+            )
+            it.copy(quantity = result.total, batches = result.batches, expiryError = false)
+        }
+    }
+
+    /** Gives [units] of the currently undated units the expiry date [isoDate]. */
+    fun assignExpiry(units: Int, isoDate: String) {
+        _uiState.update {
+            val result = assignDatedUnits(
+                it.quantity, it.batches, units.coerceAtMost(it.untrackedQuantity), isoDate,
+                DateType.PRINTED, IsoDate.today()
+            )
+            it.copy(quantity = result.total, batches = result.batches, expiryError = false)
+        }
+    }
+
+    /**
+     * Sets bought/opened dates on [units] units of a batch (splitting them off when fewer than the batch).
+     * An estimated batch's expiry is recalculated from the opened date, or the bought date when unopened.
+     */
+    fun updateBatchDates(batchId: String, units: Int, bought: String?, opened: String?) {
+        _uiState.update { state ->
+            val period = state.freshDays ?: FreshnessDefaults.forCategory(state.category)
+            val updated = updateBatchDates(
+                state.batches.orEmpty(), batchId, units, bought, opened, period, IsoDate.today()
+            )
+            state.copy(batches = updated.ifEmpty { null })
+        }
+    }
+
+    /** Removes a dated batch; its units become undated again (and need a date before saving). */
+    fun removeBatch(batchId: String) {
+        _uiState.update { state ->
+            state.copy(batches = state.batches.orEmpty().filter { it.id != batchId }.ifEmpty { null }, expiryError = false)
+        }
+    }
+
+    fun onMinQuantityChange(value: Int) {
+        _uiState.update { it.copy(minQuantity = value.coerceAtLeast(0)) }
+    }
+
+    fun incrementQuantity() {
+        setQuantity(_uiState.value.quantity + 1)
+    }
+
+    fun decrementQuantity() {
+        setQuantity(_uiState.value.quantity - 1)
+    }
+
+    fun incrementMinQuantity() {
+        _uiState.update { it.copy(minQuantity = (it.minQuantity + 1).coerceAtLeast(0)) }
+    }
+
+    fun decrementMinQuantity() {
+        _uiState.update { it.copy(minQuantity = (it.minQuantity - 1).coerceAtLeast(0)) }
+    }
+
+    /** Changing the room drops a spot that belongs to the old room, so an item is never filed somewhere impossible. */
+    fun onLocationChange(location: Location) {
+        _uiState.update {
+            it.copy(location = location, subLocation = SubLocation.validFor(location, it.subLocation))
+        }
+    }
+
+    /** Sets the exact spot; null clears it. A spot from another room is ignored. */
+    fun onSubLocationChange(subLocation: SubLocation?) {
+        _uiState.update { it.copy(subLocation = SubLocation.validFor(it.location, subLocation)) }
+    }
+
+    fun onCategoryChange(value: String) {
+        _uiState.update { it.copy(category = value) }
+    }
+
+    fun onImageSelected(imagePath: String?) {
+        _uiState.update { it.copy(imageUrl = imagePath, selectedOnlineImage = null) }
+    }
+
+    fun toggleStore(store: Store) {
+        _uiState.update {
+            val current = it.stores
+            if (current.contains(store)) {
+                it.copy(stores = current - store)
+            } else {
+                it.copy(stores = current + store)
+            }
+        }
+    }
+
+    fun onOnlineImageSelected(imageUrl: String) {
+        _uiState.update {
+            it.copy(
+                imageUrl = imageUrl,
+                onlineImageUrl = imageUrl,
+                selectedOnlineImage = imageUrl
+            )
+        }
+    }
+
+    fun toggleOnlineImages(show: Boolean) {
+        _uiState.update { it.copy(showingOnlineImages = show) }
+    }
+
+    fun lookupBarcodeOnline(barcode: String = _uiState.value.barcode, debounceMs: Long = 0L) {
+        val trimmed = barcode.trim()
+        if (trimmed.isBlank()) return
+        lookupJob?.cancel()
+        lookupJob = viewModelScope.launch {
+            if (debounceMs > 0L) delay(debounceMs)
+            _uiState.update { it.copy(lookupInProgress = true, lookupResult = null) }
+            try {
+                val product = barcodeLookup.lookup(trimmed)
+                if (product != null) {
+                    val images = product.imageUrls
+                    _uiState.update {
+                        it.copy(
+                            lookupInProgress = false,
+                            onlineImages = images,
+                            showingOnlineImages = images.isNotEmpty(),
+                            lookupResult = OpenFoodFactsLookupResult.Success(
+                                productName = product.name,
+                                imageUrl = images.firstOrNull(),
+                                brands = product.brands,
+                                quantity = product.quantity,
+                                isApplied = false,
+                                source = product.source
+                            )
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            lookupInProgress = false,
+                            onlineImages = emptyList(),
+                            showingOnlineImages = false,
+                            lookupResult = OpenFoodFactsLookupResult.NotFound
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        lookupInProgress = false,
+                        lookupResult = OpenFoodFactsLookupResult.Error(e.localizedMessage ?: "Lookup failed")
+                    )
+                }
+            }
+        }
+    }
+
+    fun applyLookupResult() {
+        val state = _uiState.value
+        val result = state.lookupResult
+        if (result is OpenFoodFactsLookupResult.Success) {
+            val resolvedName = result.productName?.takeIf { it.isNotBlank() }
+                ?: result.brands?.takeIf { it.isNotBlank() }
+                ?: state.name.takeIf { it.isNotBlank() }
+                ?: "Product ${state.barcode}"
+            val resolvedImage = state.selectedOnlineImage
+                ?: result.imageUrl
+                ?: state.onlineImages.firstOrNull()
+                ?: state.imageUrl
+            _uiState.update {
+                it.copy(
+                    name = resolvedName,
+                    nameError = false,
+                    imageUrl = resolvedImage,
+                    onlineImageUrl = resolvedImage ?: it.onlineImageUrl,
+                    selectedOnlineImage = resolvedImage ?: it.selectedOnlineImage,
+                    lookupResult = result.copy(isApplied = true)
+                )
+            }
+        }
+    }
+
+    fun saveItem(onComplete: () -> Unit) {
+        val state = _uiState.value
+        val trimmedName = state.name.trim()
+        if (trimmedName.isEmpty()) {
+            _uiState.update { it.copy(nameError = true) }
+            return
+        }
+        if (state.hasUnacceptableUndatedUnits) {
+            _uiState.update { it.copy(expiryError = true) }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true) }
+            val item = Item(
+                id = state.id ?: UUID.randomUUID().toString(),
+                name = trimmedName,
+                barcode = state.barcode.trim().ifBlank { null },
+                quantity = state.quantity.coerceAtLeast(0),
+                minQuantity = state.minQuantity.coerceAtLeast(0),
+                location = state.location.name,
+                subLocation = SubLocation.validFor(state.location, state.subLocation)?.key,
+                imageUrl = state.imageUrl,
+                category = state.category.trim().takeIf { it.isNotBlank() }?.let(Category::keyForStoredValue),
+                stores = StoreListConverter.storesToString(state.stores),
+                onlineImageUrl = state.onlineImageUrl,
+                lastUpdated = System.currentTimeMillis(),
+                batches = state.batches,
+                freshDays = state.freshDays
+            )
+            if (state.isNewItem) {
+                repository.insertItem(item)
+            } else {
+                repository.updateItem(item)
+            }
+            _uiState.update { it.copy(isSaving = false) }
+            onComplete()
+        }
+    }
+
+    fun deleteItem() {
+        val id = _uiState.value.id ?: return
+        viewModelScope.launch {
+            repository.deleteItemById(id)
+            _uiState.update { it.copy(isDeleted = true) }
+        }
+    }
+}
