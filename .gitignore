@@ -13,3 +13,12 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# APK and build outputs
+*.apk
+*.aab
+app/build/
+build/
+
+# Screenshots
+Screenshot_*.jpg
