@@ -1,7 +1,6 @@
 package com.example.llmstock
 
 import com.example.llmstock.data.model.Item
-import com.example.llmstock.data.model.Location
 import com.example.llmstock.data.sync.SyncConflictResolver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,7 +23,7 @@ class SyncConflictResolverTest {
         barcode = "123456",
         quantity = quantity,
         minQuantity = 1,
-        location = Location.FRIDGE.name,
+        location = "room-fridge",
         subLocation = subLocation,
         imageUrl = imageUrl,
         lastUpdated = lastUpdated,

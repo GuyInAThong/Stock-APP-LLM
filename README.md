@@ -17,7 +17,7 @@ A smart home inventory management app for Android with **OCR-based expiry date a
 - **Stock CRUD**: Add, edit, delete items with quantities
 - **Search & Filter**: Find items by name, category, or expiry status
 - **19 Categories**: Fresh food, dairy, pantry, cosmetics, medicine, etc.
-- **7 Rooms/Locations**: Fridge, freezer, pantry, office + sub-locations (shelf positions, drawers, boxes)
+- **Your own rooms and spots**: add them in Settings > Locations or import a text file (see `default-locations.txt`)
 - **Batch Tracking**: Separate dated units (printed + estimated expiry), bought/opened dates
 
 ### 🎥 OCR & Barcode
@@ -74,7 +74,7 @@ A smart home inventory management app for Android with **OCR-based expiry date a
 - **Coil** 2.7.0 (image loading)
 
 ### Database & State
-- **Room** 2.7.1 (local SQLite, schema v7)
+- **Room** 2.7.1 (local SQLite, schema v8)
 - **DataStore** 1.1.4 (settings, app preferences)
 - **Hilt** 2.61 (DI + KSP annotation processing)
 
@@ -170,7 +170,7 @@ A smart home inventory management app for Android with **OCR-based expiry date a
 
 ## 🗄️ Database Schema
 
-**Version**: 7 (auto-migrates from v1 on upgrade)
+**Version**: 8 (auto-migrates from v1 on upgrade)
 
 ### Main Entity: Item
 ```kotlin
@@ -180,7 +180,7 @@ data class Item(
     val name: String,
     val barcode: String?,
     val category: Category,
-    val location: Location,
+    val location: String,   // room id, "" = unassigned
     val quantity: Int,
     val minQuantity: Int = 1,
     val image: String?,
@@ -215,6 +215,7 @@ data class Batch(
 - **4→5**: Added onlineImageUrl, syncVersion
 - **5→6**: Added freshDays, warnDays
 - **6→7**: Indexes on freshDays, warnDays (v7.json in `app/schemas/`)
+- **7→8**: Added locations and sub_locations tables
 
 ---
 
@@ -232,9 +233,7 @@ data class Batch(
 | Office | 365 | No estimates |
 
 ### Rooms & Sub-Locations
-- **Fridge**: Top/middle/bottom shelf, drawers, crisper
-- **Freezer**: Shelves, boxes
-- **Pantry**: Shelves, drawers, cupboards
+Rooms and spots are defined by you; a new install starts with none. Rooms are stored per device and are not synced yet.
 - **Office**: Shelves, drawers
 
 
@@ -291,7 +290,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 1. **Device validation**: OCR on real packages, Cook UI test, migrations on real DB
 2. **Camera frame capture**: CameraX extension API or manual frame processing
 3. **OCR refinement**: Text month names, more date formats, Portuguese hints
-4. **Hardening**: Schema v7 test, B2 payload v5→v7 upgrade, locale/TZ validation, UI tests, accessibility (TalkBack, large text)
+4. **Hardening**: Schema v8 test, B2 payload v5→v7 upgrade, locale/TZ validation, UI tests, accessibility (TalkBack, large text)
 
 **Contributing Guide**: TBA — currently single developer
 
@@ -329,7 +328,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 - **[handoff.md](handoff.md)**: Complete project documentation (facts, status, design, to-do, known issues)
 - **[RELEASES.md](RELEASES.md)**: Release management guide + GitHub Actions setup
-- **[app/schemas/](app/schemas/)**: Room database schema migrations (v1-v7)
+- **[app/schemas/](app/schemas/)**: Room database schema migrations (v1-v8)
 
 ---
 

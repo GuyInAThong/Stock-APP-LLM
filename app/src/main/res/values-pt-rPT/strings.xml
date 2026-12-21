@@ -219,5 +219,13 @@
     <string name="scan_recognized_date">Data: %1$s</string>
     <string name="scan_recognized_freshness">Dura %1$d dias</string>
     <string name="scan_no_text_found">Nenhuma data ou frescura encontrada</string>
+    <string name="locations_title">Localizações</string>
+    <string name="locations_settings_hint">Adicione, renomeie ou remova divisões e locais, ou importe-os a partir de um ficheiro de texto.</string>
+    <string name="locations_empty_hint">Ainda sem divisões. Adicione uma com o botão +, ou importe a partir de um ficheiro de texto nas Definições.</string>
+    <string name="add_location">Adicionar divisão</string>
+    <string name="delete_location">Eliminar divisão</string>
+    <string name="add_sub_location">Adicionar local</string>
+    <string name="import_locations">Importar de ficheiro</string>
+    <string name="locations_import_hint">Uma divisão por linha; indente os locais com um espaço ou tabulação sob a respetiva divisão. Linhas que comecem com # são ignoradas.</string>
 </resources>
 

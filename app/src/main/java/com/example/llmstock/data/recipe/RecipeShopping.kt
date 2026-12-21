@@ -18,7 +18,8 @@ fun plannedShoppingItems(ingredientIds: List<String>, stock: List<Item>, languag
                 barcode = null,
                 quantity = 0,
                 minQuantity = 0,
-                location = ing.location.name,
+                // Rooms are user-defined now; a new shopping-list item starts unassigned.
+                location = "",
                 imageUrl = null,
                 category = ing.category
             )

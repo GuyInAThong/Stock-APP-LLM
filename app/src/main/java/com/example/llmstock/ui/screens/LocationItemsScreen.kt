@@ -20,9 +20,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.llmstock.R
+import com.example.llmstock.data.local.LocationEntity
 import com.example.llmstock.data.model.Category
 import com.example.llmstock.data.model.Item
-import com.example.llmstock.data.model.Location
 import com.example.llmstock.data.model.ExpiryLevel
 import com.example.llmstock.data.model.expiryStatus
 import com.example.llmstock.ui.components.EnlargedImageDialog
@@ -36,7 +36,7 @@ import com.example.llmstock.ui.viewmodel.LocationItemsViewModel
 fun LocationItemsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToEditItem: (String) -> Unit,
-    onNavigateToAddItem: (Location?) -> Unit,
+    onNavigateToAddItem: (LocationEntity?) -> Unit,
     onNavigateToCategory: (String) -> Unit = {},
     onNavigateToCategories: () -> Unit = {},
     viewModel: LocationItemsViewModel = hiltViewModel()
@@ -49,7 +49,7 @@ fun LocationItemsScreen(
         uiState.isShoppingListMode -> stringResource(R.string.shopping_list)
         uiState.isUseSoonMode -> stringResource(R.string.use_soon)
         uiState.selectedCategory != null -> uiState.selectedCategory!!.localizedName(java.util.Locale.getDefault().language)
-        uiState.location != null -> stringResource(uiState.location!!.labelRes)
+        uiState.location != null -> uiState.location!!.name
         else -> stringResource(R.string.items)
     }
 
@@ -167,7 +167,8 @@ fun LocationItemsScreen(
                             leadDays = uiState.expiryLeadDays,
                             onEnlargeImage = { itemToEnlarge = item },
                             onShowLocation = { itemToLocate = item },
-                            onEdit = { onNavigateToEditItem(item.id) }
+                            onEdit = { onNavigateToEditItem(item.id) },
+                            locations = uiState.allLocations
                         )
                     }
                 }
@@ -180,6 +181,11 @@ fun LocationItemsScreen(
     }
 
     itemToLocate?.let { target ->
-        ItemLocationDialog(item = target, onDismiss = { itemToLocate = null })
+        ItemLocationDialog(
+            item = target,
+            onDismiss = { itemToLocate = null },
+            locations = uiState.allLocations,
+            subLocations = uiState.allSubLocations
+        )
     }
 }

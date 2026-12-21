@@ -39,10 +39,11 @@ interface ItemDao {
     fun getOutOfStockItems(): Flow<List<Item>>
 }
 
-@Database(entities = [Item::class], version = 7, exportSchema = true)
-@TypeConverters(LocationTypeConverter::class, StoreListConverter::class, BatchListConverter::class)
+@Database(entities = [Item::class, LocationEntity::class, SubLocationEntity::class], version = 8, exportSchema = true)
+@TypeConverters(StoreListConverter::class, BatchListConverter::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun itemDao(): ItemDao
+    abstract fun locationDao(): LocationDao
 
     companion object {
         @Volatile
@@ -91,6 +92,30 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Replaces the hard-coded Fridge/Freezer/Pantry/Office enum with user-editable rooms. Creates the
+         * two new empty tables only; existing items keep whatever string they had in `location`/`subLocation`
+         * (e.g. "FRIDGE", "fridge_shelf_1"). Those no longer match any row, so such items show as unassigned
+         * until the user re-files them or imports a locations text file with matching names and reassigns.
+         * This is intentional: a fresh install starts with zero rooms, and old data is never deleted.
+         */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `locations` (" +
+                        "`id` TEXT NOT NULL, `name` TEXT NOT NULL, `sortOrder` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sub_locations` (" +
+                        "`id` TEXT NOT NULL, `locationId` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                        "`sortOrder` INTEGER NOT NULL, PRIMARY KEY(`id`), " +
+                        "FOREIGN KEY(`locationId`) REFERENCES `locations`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_sub_locations_locationId ON sub_locations(locationId)")
+            }
+        }
+
         fun getDatabase(context: android.content.Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 Room.databaseBuilder(
@@ -98,7 +123,10 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "item_database"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                    .addMigrations(
+                        MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
+                        MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8
+                    )
                     .build().also { INSTANCE = it }
             }
         }

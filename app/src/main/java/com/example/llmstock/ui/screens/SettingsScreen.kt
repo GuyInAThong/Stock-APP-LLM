@@ -35,6 +35,7 @@ import java.util.Date
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToFreshness: () -> Unit = {},
+    onNavigateToLocations: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -77,6 +78,7 @@ fun SettingsScreen(
             uiState = uiState,
             onSetLanguage = viewModel::setLanguage,
             onOpenFreshness = onNavigateToFreshness,
+            onOpenLocations = onNavigateToLocations,
             onKeyIdChange = viewModel::onB2KeyIdChange,
             onAppKeyChange = viewModel::onB2ApplicationKeyChange,
             onBucketIdChange = viewModel::onB2BucketIdChange,
@@ -95,6 +97,7 @@ private fun SettingsContent(
     uiState: SettingsUiState,
     onSetLanguage: (String) -> Unit,
     onOpenFreshness: () -> Unit,
+    onOpenLocations: () -> Unit,
     onKeyIdChange: (String) -> Unit,
     onAppKeyChange: (String) -> Unit,
     onBucketIdChange: (String) -> Unit,
@@ -150,6 +153,24 @@ private fun SettingsContent(
                 )
                 OutlinedButton(onClick = onOpenFreshness, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.settings_freshness))
+                }
+            }
+        }
+
+        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = stringResource(R.string.locations_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = stringResource(R.string.locations_settings_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(onClick = onOpenLocations, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.locations_title))
                 }
             }
         }

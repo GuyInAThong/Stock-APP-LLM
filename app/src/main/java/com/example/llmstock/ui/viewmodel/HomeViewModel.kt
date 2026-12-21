@@ -3,10 +3,11 @@ package com.example.llmstock.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.llmstock.data.SettingsManager
+import com.example.llmstock.data.local.LocationEntity
 import com.example.llmstock.data.model.Category
 import com.example.llmstock.data.model.ExpiryStatus
 import com.example.llmstock.data.model.Item
-import com.example.llmstock.data.model.Location
+import com.example.llmstock.data.repository.LocationRepository
 import com.example.llmstock.data.repository.StockRepository
 import com.example.llmstock.data.sync.SyncResult
 import com.example.llmstock.util.IsoDate
@@ -20,15 +21,15 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class LocationSummary(
-    val location: Location,
+    val location: LocationEntity,
     val totalCount: Int,
     val outOfStockCount: Int
 )
 
 data class HomeUiState(
-    val locationSummaries: List<LocationSummary> = Location.entries.map {
-        LocationSummary(it, 0, 0)
-    },
+    val locationSummaries: List<LocationSummary> = emptyList(),
+    /** All user-defined rooms, so cards can resolve an item's location id to its display name. */
+    val allLocations: List<LocationEntity> = emptyList(),
     val outOfStockCount: Int = 0,
     val totalItemsCount: Int = 0,
     val searchQuery: String = "",
@@ -46,6 +47,7 @@ data class HomeUiState(
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val repository: StockRepository,
+    private val locationRepository: LocationRepository,
     settingsManager: SettingsManager
 ) : ViewModel() {
 
@@ -55,13 +57,15 @@ class HomeViewModel @Inject constructor(
 
     val uiState: StateFlow<HomeUiState> = combine(
         repository.getAllItems(),
+        locationRepository.getLocations(),
         _searchQuery,
-        _isSyncing,
-        _syncMessage,
-        settingsManager.appSettingsFlow
-    ) { items, query, isSyncing, syncMessage, settings ->
-        val summaries = Location.entries.map { loc ->
-            val locItems = items.filter { it.location.equals(loc.name, ignoreCase = true) }
+        combine(_isSyncing, _syncMessage, settingsManager.appSettingsFlow) { syncing, msg, settings ->
+            Triple(syncing, msg, settings)
+        }
+    ) { items, locations, query, syncTriple ->
+        val (isSyncing, syncMessage, settings) = syncTriple
+        val summaries = locations.map { loc ->
+            val locItems = items.filter { it.location == loc.id }
             LocationSummary(
                 location = loc,
                 totalCount = locItems.size,
@@ -82,6 +86,7 @@ class HomeViewModel @Inject constructor(
         val leadDays = settings.expiryLeadDays
         HomeUiState(
             locationSummaries = summaries,
+            allLocations = locations,
             outOfStockCount = items.count { it.isOutOfStock },
             totalItemsCount = items.size,
             searchQuery = query,

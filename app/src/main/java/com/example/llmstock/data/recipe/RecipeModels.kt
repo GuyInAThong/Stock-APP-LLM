@@ -1,7 +1,5 @@
 package com.example.llmstock.data.recipe
 
-import com.example.llmstock.data.model.Location
-
 /** The 14 allergens EU Regulation 1169/2011 requires on labels. */
 enum class Allergen {
     GLUTEN, CRUSTACEANS, EGGS, FISH, PEANUTS, SOY, MILK, TREE_NUTS, CELERY, MUSTARD, SESAME, SULPHITES, LUPIN, MOLLUSCS
@@ -67,8 +65,8 @@ data class Ingredient(
     val allergens: Set<Allergen> = emptySet(),
     val animal: AnimalSource = AnimalSource.NONE,
     val staple: Boolean = false,
-    val category: String = "pantry",
-    val location: Location = Location.PANTRY
+    /** Seeds a new shopping-list item's category; rooms are user-defined now, so no default location. */
+    val category: String = "pantry"
 ) {
     fun localizedName(language: String): String = if (language.startsWith("pt")) namePt else nameEn
 }

@@ -16,17 +16,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Badge
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -60,8 +57,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.llmstock.R
+import com.example.llmstock.data.local.LocationEntity
 import com.example.llmstock.data.model.Item
-import com.example.llmstock.data.model.Location
 import com.example.llmstock.ui.components.EnlargedImageDialog
 import com.example.llmstock.ui.components.ItemLocationDialog
 import com.example.llmstock.ui.components.StockItemCard
@@ -71,8 +68,8 @@ import com.example.llmstock.ui.viewmodel.LocationSummary
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    onNavigateToLocation: (Location) -> Unit,
-    onNavigateToAddItem: (Location?, String?) -> Unit,
+    onNavigateToLocation: (LocationEntity) -> Unit,
+    onNavigateToAddItem: (LocationEntity?, String?) -> Unit,
     onNavigateToEditItem: (String) -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToUseSoon: () -> Unit,
@@ -149,7 +146,7 @@ fun HomeScreen(
 private fun HomeContent(
     uiState: com.example.llmstock.ui.viewmodel.HomeUiState,
     onSearchQueryChange: (String) -> Unit,
-    onNavigateToLocation: (Location) -> Unit,
+    onNavigateToLocation: (LocationEntity) -> Unit,
     onNavigateToEditItem: (String) -> Unit,
     onNavigateToUseSoon: () -> Unit,
     modifier: Modifier = Modifier
@@ -161,7 +158,11 @@ private fun HomeContent(
         EnlargedImageDialog(item = target, onDismiss = { itemToEnlarge = null })
     }
     itemToLocate?.let { target ->
-        ItemLocationDialog(item = target, onDismiss = { itemToLocate = null })
+        ItemLocationDialog(
+            item = target,
+            onDismiss = { itemToLocate = null },
+            locations = uiState.allLocations
+        )
     }
 
     LazyColumn(
@@ -207,7 +208,8 @@ private fun HomeContent(
                         leadDays = uiState.expiryLeadDays,
                         onEnlargeImage = { itemToEnlarge = item },
                         onShowLocation = { itemToLocate = item },
-                        onEdit = { onNavigateToEditItem(item.id) }
+                        onEdit = { onNavigateToEditItem(item.id) },
+                        locations = uiState.allLocations
                     )
                 }
             }
@@ -231,7 +233,7 @@ private fun HomeContent(
                     )
                 }
             }
-            items(uiState.locationSummaries, key = { it.location.name }) { summary ->
+            items(uiState.locationSummaries, key = { it.location.id }) { summary ->
                 LocationCard(summary = summary, onClick = { onNavigateToLocation(summary.location) })
             }
         }
@@ -293,12 +295,8 @@ private fun UseSoonCard(count: Int, soonestName: String, onClick: () -> Unit) {
 
 @Composable
 private fun LocationCard(summary: LocationSummary, onClick: () -> Unit) {
-    val icon: ImageVector = when (summary.location) {
-        Location.FRIDGE -> Icons.Default.Kitchen
-        Location.FREEZER -> Icons.Default.AcUnit
-        Location.PANTRY -> Icons.Default.Inventory2
-        Location.OFFICE -> Icons.Default.Work
-    }
+    // Rooms are user-defined now; every room gets the same neutral icon.
+    val icon: ImageVector = Icons.Default.Inventory2
     ElevatedCard(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(24.dp),
@@ -324,7 +322,7 @@ private fun LocationCard(summary: LocationSummary, onClick: () -> Unit) {
                 Spacer(Modifier.width(16.dp))
                 Column {
                     Text(
-                        text = stringResource(summary.location.labelRes),
+                        text = summary.location.name,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,

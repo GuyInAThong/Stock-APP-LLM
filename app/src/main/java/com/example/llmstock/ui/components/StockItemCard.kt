@@ -35,11 +35,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.llmstock.R
+import com.example.llmstock.data.local.LocationEntity
+import com.example.llmstock.data.local.SubLocationEntity
 import com.example.llmstock.data.model.Category
 import com.example.llmstock.data.model.ExpiryLevel
 import com.example.llmstock.data.model.Item
-import com.example.llmstock.data.model.Location
-import com.example.llmstock.data.model.SubLocation
 import com.example.llmstock.data.model.expiryStatus
 import com.example.llmstock.util.IsoDate
 import com.example.llmstock.util.resolveImageModel
@@ -62,7 +62,9 @@ fun StockItemCard(
     leadDays: Int,
     onEnlargeImage: () -> Unit,
     onShowLocation: () -> Unit,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    /** Used to resolve [item]'s location id to a display name; empty when not needed or not loaded yet. */
+    locations: List<LocationEntity> = emptyList()
 ) {
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
@@ -123,8 +125,8 @@ fun StockItemCard(
                 }
                 val metaParts = buildList {
                     if (showLocation) {
-                        val loc = Location.fromString(item.location)
-                        if (loc != null) add(stringResource(loc.labelRes))
+                        val loc = locations.firstOrNull { it.id == item.location }
+                        if (loc != null) add(loc.name)
                     }
                     if (!item.category.isNullOrBlank()) {
                         add(
@@ -211,9 +213,14 @@ fun EnlargedImageDialog(item: Item, onDismiss: () -> Unit) {
 
 /** Shows the room and, when it is set, the exact spot inside it. */
 @Composable
-fun ItemLocationDialog(item: Item, onDismiss: () -> Unit) {
-    val location = Location.fromString(item.location)
-    val subLocation = location?.let { SubLocation.validFor(it, SubLocation.fromKey(item.subLocation)) }
+fun ItemLocationDialog(
+    item: Item,
+    onDismiss: () -> Unit,
+    locations: List<LocationEntity> = emptyList(),
+    subLocations: List<SubLocationEntity> = emptyList()
+) {
+    val location = locations.firstOrNull { it.id == item.location }
+    val subLocation = subLocations.firstOrNull { it.id == item.subLocation && it.locationId == location?.id }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.item_location_title)) },
@@ -222,12 +229,11 @@ fun ItemLocationDialog(item: Item, onDismiss: () -> Unit) {
                 Text(item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = location?.let { stringResource(it.labelRes) } ?: item.location,
+                    text = location?.name ?: stringResource(R.string.sub_location_none),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text = subLocation?.let { stringResource(it.labelRes) }
-                        ?: stringResource(R.string.sub_location_none),
+                    text = subLocation?.name ?: stringResource(R.string.sub_location_none),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

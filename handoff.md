@@ -4,7 +4,7 @@ Android home-inventory app (Jetpack Compose, MVVM). Facts → Status → To Do �
 
 ## 1. Facts
 - Package `com.example.llmstock`; min SDK 23, target 37; EN + pt-PT.
-- Hilt 2.61 + KSP; Room 2.7.1, **schema 7** (migrations 1→7, exported to `app/schemas/`); DataStore settings.
+- Hilt 2.61 + KSP; Room 2.7.1, **schema 8** (migrations 1→8, exported to `app/schemas/`); DataStore settings.
 - Sync: Backblaze B2 native API, WorkManager every 30 min, SHA-1 dedup, last-write-wins by `lastUpdated`. Blank `imageUrl`/`subLocation`/`warnDays`/`freshDays` never overwrites set.
 - Scan: CameraX 1.4.1, ML Kit barcode 17.3.0, text 16.0.1 + OCR (TextRecognitionUtil). Lookup: 4 Open*Facts → UPCitemdb.
 - Coil 2.7.0, Navigation Compose 2.8.9, kotlinx-coroutines-play-services 1.10.1 (Task.await).
@@ -13,7 +13,7 @@ Android home-inventory app (Jetpack Compose, MVVM). Facts → Status → To Do �
 - **APK Releases**: Published on GitHub Releases: https://github.com/GuyInAThong/Stock-APP-LLM/releases (84.5 MB, never in repo—`.gitignore` enforces). Download latest APK there.
 - **Build & Deploy**: Build locally `.\\gradlew assembleDebug` → APK at `app/build/outputs/apk/debug/app-debug.apk` (84.46 MB). Upload to GitHub Release (see `RELEASES.md`). Never commit APK.
 
-- **Workflow**: Make changes locally → `git commit -m "..."` → `git push origin master` → (optional) create Release on GitHub → upload APK as asset.
+- **Workflow**: Make changes locally → `git commit -m "..."` → `git push origin main` → (optional) create Release on GitHub → upload APK as asset.
 
 - After a passing build, copy `app\build\outputs\apk\debug\app-debug.apk` to `C:\Users\Vitaliy\LLM\LLM-Code\app-debug.apk`.
 - Editor tool rejects edits over 6000 characters: split them. No `java.time` (min SDK 23, no desugaring): use `util/IsoDate.kt`.
@@ -24,11 +24,12 @@ Android home-inventory app (Jetpack Compose, MVVM). Facts → Status → To Do �
 | Area | State |
 |---|---|
 | Stock CRUD, search, filter, 19 categories, 7 stores, EN/PT, bottom bar | Done |
-| Scan ±1, B2 round trip, batches, bought/opened dates, freshness (category defaults + per-item), Freezer, sub-locations | Verified device (18 Dec) |
+| Scan ±1, B2 round trip, batches, bought/opened dates, freshness (category defaults + per-item), Freezer, fixed sub-locations | Verified device (18 Dec), before user-defined rooms |
 | 5-catalog lookup, estimated expiry, per-item `warnDays`, Freshness screen | Built, not tested |
 | **OCR date+freshness from package text, auto-fill scanner dialog, auto-set item.freshDays if not user-set** | **Built, compile+test OK** |
 | Recipes: 8C domain, 8D Cook UI (list, detail, prefs, "I cooked this") | Built, not tested |
-| Migrations 1→7 (all), schema 7 (indexes on freshDays, warnDays) | Done |
+| User-defined rooms and spots (Settings > Locations), text-file import, schema 8 | Built, compile+test OK, not device tested |
+| Migrations 1→8, schema 8 | Done, 7→8 not run on a real DB |
 
 **21 Dec 2026 14:32:** compile ✓ (warnings: `menuAnchor()`, annotation targets), 138 tests ✓, `assembleDebug` ✓, APK 88.6 MB. OCR implemented: extracts dates/freshness from package text, auto-fills dialog, auto-sets freshDays (respects user override via B2 `SyncConflictResolver`). Device test + camera frame capture pending.
 
@@ -39,7 +40,9 @@ Android home-inventory app (Jetpack Compose, MVVM). Facts → Status → To Do �
 - `Batch`: `expiryDate`, `dateType` PRINTED|ESTIMATED, `startDate` (bought), `openedDate`. Estimated = (opened?:bought) + period; printed never recalc; new units don't merge opened.
 - `ExpiryStatus`: NONE/EXPIRED/TODAY/SOON/OK; undated=NONE; printed wins tie. Respects per-item `warnDays`.
 - `FreshnessDefaults`: fresh_food 5d, dairy_chilled 7d, cosmetics 365d, oral_care 90d. Unsourced guesses.
-- `SubLocation`: fixed spots per room, `validFor` enforces room match.
+- Rooms: `LocationEntity`/`SubLocationEntity` (tables `locations`/`sub_locations`), `LocationDao`, `LocationRepository`. `Item.location`/`subLocation` hold their UUIDs. Fresh install has no rooms. Deleting a room or spot unassigns items and bumps `lastUpdated`.
+- Import (`LocationImport.parse`): one room per line, spots indented by space or tab, `#` comments, names merged ignoring case. Sample: `default-locations.txt`.
+- Migration 7→8 keeps old strings (`FRIDGE`, `fridge_shelf_1`); they match no room, so those items show unassigned until re-filed.
 - `StockRepository`: DAO ops, `setFreshDays`/`setWarnDays`, B2 sync. OCR results auto-set via `updateItemFreshnessIfRecognized` (preserves user override).
 - `SettingsManager`: language, B2 creds, sync status, `expiry_lead_days`, recipe prefs.
 - **`util/TextRecognitionUtil`**: ML Kit text recognition on package snapshot. Extracts: dates (DD/MM/YYYY, DD-MM-YYYY, YYYY-MM-DD, DD.MM.YYYY), freshness hints (X days/months → days). Keywords: EXPIRY, BEST BY, USE BY, CONSUMIR, VALIDADE, VALÁVEL. MESES→months. Logged on error, null-safe.
@@ -71,6 +74,7 @@ Android home-inventory app (Jetpack Compose, MVVM). Facts → Status → To Do �
 - No category exempt from dates; 3d warning, no notifications; undated legacy grandfathered; cook takes 1/ingredient.
 
 ## 5. To Do
+0. **Rooms:** sync them over B2 (only items sync today), device test screen + import + 7→8, localize `LocationsViewModel` messages (hard-coded English).
 1. **Device test OCR:** real packages with visible expiry/freshness, scanner dialog auto-fill, item.freshDays set, B2 roundtrip.
 2. **Camera frame capture (future):** "Scan text" button in AddUnitDateDialog currently disabled (no frame API in Compose). Requires CameraX extension or manual ML Kit frame processing.
 3. **OCR refinement:** text month names (31 Dec, 31 Dezembro), more date formats (12/31), Portuguese hints (vencimento, validade, dentro de).
@@ -79,6 +83,8 @@ Android home-inventory app (Jetpack Compose, MVVM). Facts → Status → To Do �
 
 
 ## 6. Known Issues
+**Rooms are not synced:** items sync with room UUIDs that do not exist on other devices (importing the same file makes new UUIDs), so they show unassigned there. Removing a spot also does not propagate: the resolver keeps a local `subLocation` when the remote one is blank.
+
 **Device test pending:** OCR on real packages, Cook UI, all feature flows, migrations 1→7 on real DB, B2 roundtrip.
 
 **OCR limitations:**
@@ -102,8 +108,8 @@ app/src/main/java/com/example/llmstock/
   data/recipe/ RecipeModels, IngredientCatalog, RecipeMatcher, RecipeShopping, StarterRecipes
   util/        IsoDate, ImageStorageUtil, TextRecognitionUtil (ML Kit OCR, extract date+freshness)
   ui/, di/, worker/
-app/src/test/java/  14 test classes, 138 unit tests (all pass)
-app/schemas/  7.json (migrations 1→7, v7 adds indexes on freshDays, warnDays)
+app/src/test/java/  14 test files, 134 unit tests (all pass)
+app/schemas/  up to 8.json (v8 adds locations, sub_locations)
 ```
 
 ## 8. Update rule
@@ -115,4 +121,4 @@ After every change update this file: files changed, state, dependency/schema/lay
 - 21 Dec 14:37: **GitHub + Releases setup.** Initialized git repo, 2 commits (initial + gitignore cleanup). APK moved from local to GitHub Releases. handoff.md updated with GitHub workflow. `.gitignore` enforces no APK in repo.
 
 - 21 Dec 14:32: **OCR + auto-fill.** TextRecognitionUtil extracts dates (DD/MM/YYYY, YYYY-MM-DD, etc.) + freshness (X days/months) from ML Kit text recognition. AddUnitDateDialog shows recognizedDate as priority button. StockScanViewModel.recognizePackageText + updateItemFreshnessIfRecognized (preserves user override). BarcodeScannerScreen auto-calls freshness update in finishScan. Schema 7 adds indexes. Removed unused onRecognizeText button (camera frame capture future work). Added kotlinx-coroutines-play-services for Task.await. All tests pass. APK 88.6 MB.
-
+- 21 Dec: user-defined rooms/spots replace the fixed enums; Locations screen + import; schema 8; tests updated (LocationImportTests replaces SubLocationTests).

@@ -15,9 +15,10 @@ import com.example.llmstock.data.model.assignDatedUnits
 import com.example.llmstock.data.model.trimBatchesToTotal
 import com.example.llmstock.data.model.updateBatchDates
 import com.example.llmstock.data.model.Item
-import com.example.llmstock.data.model.Location
+import com.example.llmstock.data.local.LocationEntity
+import com.example.llmstock.data.local.SubLocationEntity
 import com.example.llmstock.data.model.Store
-import com.example.llmstock.data.model.SubLocation
+import com.example.llmstock.data.repository.LocationRepository
 import com.example.llmstock.data.repository.StockRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -25,6 +26,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -37,9 +39,14 @@ data class ItemEditUiState(
     val barcode: String = "",
     val quantity: Int = 1,
     val minQuantity: Int = 0,
-    val location: Location = Location.FRIDGE,
+    /** The room this item is filed in; null = not assigned to any room yet. */
+    val location: LocationEntity? = null,
     /** Exact spot inside [location]; null = not set. Cleared when the location changes to another one. */
-    val subLocation: SubLocation? = null,
+    val subLocation: SubLocationEntity? = null,
+    /** All user-defined rooms, for the picker. */
+    val availableLocations: List<LocationEntity> = emptyList(),
+    /** All user-defined spots, for the picker (filtered to [location] by the UI). */
+    val availableSubLocations: List<SubLocationEntity> = emptyList(),
     val category: String = "",
     val stores: List<Store> = emptyList(),
     val imageUrl: String? = null,
@@ -91,6 +98,7 @@ sealed class OpenFoodFactsLookupResult {
 class ItemEditViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: StockRepository,
+    private val locationRepository: LocationRepository,
     private val barcodeLookup: BarcodeLookupService
 ) : ViewModel() {
 
@@ -104,30 +112,39 @@ class ItemEditViewModel @Inject constructor(
     private var lookupJob: Job? = null
 
     init {
-        if (!itemIdArg.isNullOrBlank() && itemIdArg != "new") {
-            loadItem(itemIdArg)
-        } else {
-            val defaultLoc = initialLocationArg?.let { Location.fromString(it) } ?: Location.FRIDGE
-            val initialBarcode = initialBarcodeArg.orEmpty()
-            _uiState.update {
-                it.copy(
-                    isNewItem = true,
-                    location = defaultLoc,
-                    barcode = initialBarcode
-                )
-            }
-            if (initialBarcode.isNotBlank()) {
-                lookupBarcodeOnline(initialBarcode)
+        viewModelScope.launch {
+            val allLocations = locationRepository.getLocations().first()
+            val allSubLocations = locationRepository.getSubLocations().first()
+            _uiState.update { it.copy(availableLocations = allLocations, availableSubLocations = allSubLocations) }
+
+            if (!itemIdArg.isNullOrBlank() && itemIdArg != "new") {
+                loadItem(itemIdArg, allLocations, allSubLocations)
+            } else {
+                val defaultLoc = initialLocationArg?.let { argId -> allLocations.firstOrNull { it.id == argId } }
+                val initialBarcode = initialBarcodeArg.orEmpty()
+                _uiState.update {
+                    it.copy(
+                        isNewItem = true,
+                        location = defaultLoc,
+                        barcode = initialBarcode
+                    )
+                }
+                if (initialBarcode.isNotBlank()) {
+                    lookupBarcodeOnline(initialBarcode)
+                }
             }
         }
     }
 
-    private fun loadItem(id: String) {
+    private fun loadItem(id: String, allLocations: List<LocationEntity>, allSubLocations: List<SubLocationEntity>) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val existing = repository.getItemById(id)
             if (existing != null) {
-                val loadedLocation = Location.fromString(existing.location) ?: Location.FRIDGE
+                val loadedLocation = allLocations.firstOrNull { it.id == existing.location }
+                val loadedSubLocation = allSubLocations.firstOrNull {
+                    it.id == existing.subLocation && it.locationId == loadedLocation?.id
+                }
                 _uiState.update {
                     it.copy(
                         id = existing.id,
@@ -137,7 +154,7 @@ class ItemEditViewModel @Inject constructor(
                         quantity = existing.quantity,
                         minQuantity = existing.minQuantity,
                         location = loadedLocation,
-                        subLocation = SubLocation.validFor(loadedLocation, SubLocation.fromKey(existing.subLocation)),
+                        subLocation = loadedSubLocation,
                         category = existing.category.orEmpty(),
                         stores = existing.storeList,
                         imageUrl = existing.imageUrl,
@@ -270,15 +287,19 @@ class ItemEditViewModel @Inject constructor(
     }
 
     /** Changing the room drops a spot that belongs to the old room, so an item is never filed somewhere impossible. */
-    fun onLocationChange(location: Location) {
+    fun onLocationChange(location: LocationEntity?) {
         _uiState.update {
-            it.copy(location = location, subLocation = SubLocation.validFor(location, it.subLocation))
+            val validSub = it.subLocation?.takeIf { sub -> sub.locationId == location?.id }
+            it.copy(location = location, subLocation = validSub)
         }
     }
 
     /** Sets the exact spot; null clears it. A spot from another room is ignored. */
-    fun onSubLocationChange(subLocation: SubLocation?) {
-        _uiState.update { it.copy(subLocation = SubLocation.validFor(it.location, subLocation)) }
+    fun onSubLocationChange(subLocation: SubLocationEntity?) {
+        _uiState.update {
+            val validSub = subLocation?.takeIf { sub -> sub.locationId == it.location?.id }
+            it.copy(subLocation = validSub)
+        }
     }
 
     fun onCategoryChange(value: String) {
@@ -406,8 +427,8 @@ class ItemEditViewModel @Inject constructor(
                 barcode = state.barcode.trim().ifBlank { null },
                 quantity = state.quantity.coerceAtLeast(0),
                 minQuantity = state.minQuantity.coerceAtLeast(0),
-                location = state.location.name,
-                subLocation = SubLocation.validFor(state.location, state.subLocation)?.key,
+                location = state.location?.id.orEmpty(),
+                subLocation = state.subLocation?.takeIf { it.locationId == state.location?.id }?.id,
                 imageUrl = state.imageUrl,
                 category = state.category.trim().takeIf { it.isNotBlank() }?.let(Category::keyForStoredValue),
                 stores = StoreListConverter.storesToString(state.stores),

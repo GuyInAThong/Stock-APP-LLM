@@ -1,0 +1,32 @@
+# Sample locations file for LLMStock.
+# Import this via Settings > Locations > Import from file to recreate the
+# original built-in layout (Fridge/Freezer/Pantry/Office), or edit it first
+# to match your own home before importing.
+#
+# Format: one room per line; spots are indented with a space or tab under
+# their room. Lines starting with # are ignored.
+
+Fridge
+  Top shelf
+  Middle shelf
+  Bottom shelf
+  Left drawer
+  Right drawer
+Freezer
+  Left drawer, top
+  Left drawer, middle
+  Left drawer, bottom
+  Right drawer, top
+  Right drawer, middle
+  Right drawer, bottom
+Pantry
+  Top shelf
+  Second shelf from the top
+  Third shelf from the top
+  Third shelf from the bottom
+  Second shelf from the bottom
+  Bottom shelf
+  Floor
+Office
+  Top box
+  Bottom box

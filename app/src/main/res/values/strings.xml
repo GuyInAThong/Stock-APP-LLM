@@ -219,5 +219,13 @@
     <string name="scan_recognized_date">Date: %1$s</string>
     <string name="scan_recognized_freshness">Good for %1$d days</string>
     <string name="scan_no_text_found">No date or freshness found</string>
+    <string name="locations_title">Locations</string>
+    <string name="locations_settings_hint">Add, rename, or remove rooms and spots, or import them from a text file.</string>
+    <string name="locations_empty_hint">No rooms yet. Add one with the + button, or import from a text file in Settings.</string>
+    <string name="add_location">Add room</string>
+    <string name="delete_location">Delete room</string>
+    <string name="add_sub_location">Add spot</string>
+    <string name="import_locations">Import from file</string>
+    <string name="locations_import_hint">One room per line; indent spots with a space or tab under their room. Lines starting with # are ignored.</string>
 </resources>
 

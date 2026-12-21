@@ -37,7 +37,7 @@ class CookFlowTests {
         val planned = plannedShoppingItems(listOf("lentils", "carrot"), emptyList(), "pt")
         assertEquals(listOf("Lentilhas", "Cenoura"), planned.map { it.name })
         assertTrue(planned.all { it.quantity == 0 && it.isOutOfStock && it.batches == null })
-        assertEquals("FRIDGE", planned[1].location)
+        assertEquals("", planned[1].location)
         assertEquals("fresh_food", planned[1].category)
     }
 

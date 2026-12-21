@@ -1,6 +1,8 @@
 package com.example.llmstock.di
 
 import com.example.llmstock.data.local.ItemDao
+import com.example.llmstock.data.local.LocationDao
+import com.example.llmstock.data.repository.LocationRepository
 import com.example.llmstock.data.repository.StockRepository
 import com.example.llmstock.data.sync.B2SyncManager
 import dagger.Module
@@ -20,5 +22,13 @@ object RepositoryModule {
         b2SyncManager: B2SyncManager
     ): StockRepository {
         return StockRepository(itemDao, b2SyncManager)
+    }
+
+    @Provides
+    @Singleton
+    fun provideLocationRepository(
+        locationDao: LocationDao
+    ): LocationRepository {
+        return LocationRepository(locationDao)
     }
 }

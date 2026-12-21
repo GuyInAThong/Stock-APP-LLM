@@ -2,22 +2,13 @@ package com.example.llmstock.data.local
 
 import androidx.room.TypeConverter
 import com.example.llmstock.data.model.Batch
-import com.example.llmstock.data.model.Location
 import com.example.llmstock.data.model.Store
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 
-class LocationTypeConverter {
-    @TypeConverter
-    fun fromLocation(location: Location): String {
-        return location.name
-    }
-
-    @TypeConverter
-    fun toLocation(name: String): Location {
-        return Location.fromString(name) ?: Location.FRIDGE
-    }
-}
+// The old LocationTypeConverter was removed when Location stopped being an enum.
+// `Item.location` is now a plain String (the id of a LocationEntity row, or empty when unassigned),
+// so Room needs no converter for it.
 
 object BatchListConverter {
     private val gson = Gson()

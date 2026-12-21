@@ -3,6 +3,7 @@ package com.example.llmstock.di
 import android.content.Context
 import com.example.llmstock.data.local.AppDatabase
 import com.example.llmstock.data.local.ItemDao
+import com.example.llmstock.data.local.LocationDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -24,5 +25,11 @@ object DatabaseModule {
     @Singleton
     fun provideItemDao(database: AppDatabase): ItemDao {
         return database.itemDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideLocationDao(database: AppDatabase): LocationDao {
+        return database.locationDao()
     }
 }

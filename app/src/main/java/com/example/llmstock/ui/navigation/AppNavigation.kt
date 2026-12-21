@@ -27,7 +27,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.llmstock.R
-import com.example.llmstock.data.model.Location
+import com.example.llmstock.data.local.LocationEntity
 import com.example.llmstock.ui.screens.BarcodeScannerScreen
 import com.example.llmstock.ui.screens.CookPreferencesScreen
 import com.example.llmstock.ui.screens.CookScreen
@@ -36,6 +36,7 @@ import com.example.llmstock.ui.screens.FreshnessScreen
 import com.example.llmstock.ui.screens.HomeScreen
 import com.example.llmstock.ui.screens.ItemEditScreen
 import com.example.llmstock.ui.screens.LocationItemsScreen
+import com.example.llmstock.ui.screens.LocationsScreen
 import com.example.llmstock.ui.screens.SettingsScreen
 
 object Routes {
@@ -48,15 +49,16 @@ object Routes {
     const val ITEM_EDIT = "item/{itemId}"
     const val SETTINGS = "settings"
     const val FRESHNESS = "settings/freshness"
+    const val LOCATIONS = "settings/locations"
     const val SCANNER = "scanner"
     const val STOCK_SCANNER = "scanner?stock=true"
     const val COOK = "cook"
     const val RECIPE = "cook/recipe/{recipeId}"
     const val COOK_PREFERENCES = "cook/preferences"
 
-    fun location(location: Location, category: String? = null) = "location/${location.name}" + (category?.let { "?category=${Uri.encode(it)}" } ?: "")
-    fun itemNew(location: Location? = null, barcode: String? = null): String {
-        val locPart = location?.name.orEmpty()
+    fun location(location: LocationEntity, category: String? = null) = "location/${location.id}" + (category?.let { "?category=${Uri.encode(it)}" } ?: "")
+    fun itemNew(location: LocationEntity? = null, barcode: String? = null): String {
+        val locPart = location?.id.orEmpty()
         val barcodePart = Uri.encode(barcode.orEmpty())
         return "item/new?location=$locPart&barcode=$barcodePart"
     }
@@ -178,8 +180,10 @@ private fun AppNavHost(navController: androidx.navigation.NavHostController) {
                 onNavigateToEditItem = { id -> navController.navigate(Routes.itemEdit(id)) },
                 onNavigateToAddItem = { loc -> navController.navigate(Routes.itemNew(loc, null)) },
                 onNavigateToCategory = { key ->
-                    val loc = Location.fromString(navController.currentBackStackEntry?.arguments?.getString("location").orEmpty())
-                    if (loc != null) navController.navigate(Routes.location(loc, key))
+                    val locId = navController.currentBackStackEntry?.arguments?.getString("location").orEmpty()
+                    if (locId.isNotBlank()) {
+                        navController.navigate("location/$locId?category=${Uri.encode(key)}")
+                    }
                 },
                 onNavigateToCategories = { navController.popBackStack() }
             )
@@ -227,12 +231,17 @@ private fun AppNavHost(navController: androidx.navigation.NavHostController) {
         composable(Routes.SETTINGS) {
             SettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
-                onNavigateToFreshness = { navController.navigate(Routes.FRESHNESS) }
+                onNavigateToFreshness = { navController.navigate(Routes.FRESHNESS) },
+                onNavigateToLocations = { navController.navigate(Routes.LOCATIONS) }
             )
         }
 
         composable(Routes.FRESHNESS) {
             FreshnessScreen(onNavigateBack = { navController.popBackStack() })
+        }
+
+        composable(Routes.LOCATIONS) {
+            LocationsScreen(onNavigateBack = { navController.popBackStack() })
         }
 
         composable(

@@ -38,11 +38,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.llmstock.R
+import com.example.llmstock.data.local.LocationEntity
+import com.example.llmstock.data.local.SubLocationEntity
 import com.example.llmstock.data.model.Category
 import com.example.llmstock.data.model.FreshnessDefaults
-import com.example.llmstock.data.model.Location
 import com.example.llmstock.data.model.Store
-import com.example.llmstock.data.model.SubLocation
 import com.example.llmstock.ui.components.ExpirySection
 import com.example.llmstock.ui.viewmodel.OpenFoodFactsLookupResult
 import com.example.llmstock.ui.viewmodel.ItemEditUiState
@@ -290,25 +290,34 @@ private fun ItemEditForm(
         }
 
         Text(stringResource(R.string.location), style = MaterialTheme.typography.titleSmall)
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Location.entries.forEach { loc ->
-                FilterChip(
-                    selected = uiState.location == loc,
-                    onClick = { viewModel.onLocationChange(loc) },
-                    label = { Text(stringResource(loc.labelRes)) }
-                )
+        if (uiState.availableLocations.isEmpty()) {
+            Text(
+                text = stringResource(R.string.locations_empty_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                uiState.availableLocations.forEach { loc ->
+                    FilterChip(
+                        selected = uiState.location?.id == loc.id,
+                        onClick = { viewModel.onLocationChange(loc) },
+                        label = { Text(loc.name) }
+                    )
+                }
             }
-        }
 
-        SubLocationPicker(
-            location = uiState.location,
-            selected = uiState.subLocation,
-            onSelect = viewModel::onSubLocationChange
-        )
+            SubLocationPicker(
+                location = uiState.location,
+                subLocations = uiState.availableSubLocations,
+                selected = uiState.subLocation,
+                onSelect = viewModel::onSubLocationChange
+            )
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -491,18 +500,22 @@ private fun ItemEditForm(
     }
 }
 
-/** Dropdown for the exact spot inside the chosen room. The first entry clears the spot. */
+/** Dropdown for the exact spot inside the chosen room. The first entry clears the spot. Hidden if [location] has no spots. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SubLocationPicker(
-    location: Location,
-    selected: SubLocation?,
-    onSelect: (SubLocation?) -> Unit
+    location: LocationEntity?,
+    subLocations: List<SubLocationEntity>,
+    selected: SubLocationEntity?,
+    onSelect: (SubLocationEntity?) -> Unit
 ) {
+    if (location == null) return
+    val options = subLocations.filter { it.locationId == location.id }
+    if (options.isEmpty()) return
+
     var expanded by remember { mutableStateOf(false) }
-    val options = SubLocation.forLocation(location)
     val noneLabel = stringResource(R.string.sub_location_none)
-    val shownValue = selected?.let { stringResource(it.labelRes) } ?: noneLabel
+    val shownValue = selected?.name ?: noneLabel
 
     ExposedDropdownMenuBox(
         expanded = expanded,
@@ -528,7 +541,7 @@ private fun SubLocationPicker(
             )
             options.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(stringResource(option.labelRes)) },
+                    text = { Text(option.name) },
                     onClick = {
                         onSelect(option)
                         expanded = false
