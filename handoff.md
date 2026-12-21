@@ -9,9 +9,13 @@ Android home-inventory app (Jetpack Compose, MVVM). Facts → Status → To Do �
 - Scan: CameraX 1.4.1, ML Kit barcode 17.3.0, text 16.0.1 + OCR (TextRecognitionUtil). Lookup: 4 Open*Facts → UPCitemdb.
 - Coil 2.7.0, Navigation Compose 2.8.9, kotlinx-coroutines-play-services 1.10.1 (Task.await).
 - Verify: `Set-Location -LiteralPath 'C:\Users\Vitaliy\LLM\LLM-Code'; .\gradlew compileDebugKotlin testDebugUnitTest assembleDebug --offline`
+- **GitHub (Primary)**: All code maintained at https://github.com/GuyInAThong/Stock-APP-LLM — clone & pull to sync locally.
+- **APK Releases**: Published on GitHub Releases: https://github.com/GuyInAThong/Stock-APP-LLM/releases (84.5 MB, never in repo—`.gitignore` enforces). Download latest APK there.
+- **Workflow**: Make changes locally → `git commit -m "..."` → `git push origin master` → (optional) create Release on GitHub → upload APK as asset.
+
 - After a passing build, copy `app\build\outputs\apk\debug\app-debug.apk` to `C:\Users\Vitaliy\LLM\LLM-Code\app-debug.apk`.
-- Editor tool rejects edits over 6000 characters: split them. No `java.time` (min SDK 23, no desugaring): use `util/IsoDate.kt`. No git repo.
-- Root `Screenshot_2026-12-16-*.jpg` (3): design references from a meal-planning app. Not used by the build.
+- Editor tool rejects edits over 6000 characters: split them. No `java.time` (min SDK 23, no desugaring): use `util/IsoDate.kt`.
+- Root `Screenshot_2026-12-16-*.jpg` (3): design references. Not in repo (`.gitignore`).
 
 ## 2. Status
 
@@ -106,5 +110,7 @@ After every change update this file: files changed, state, dependency/schema/lay
 ## 8. Change Log
 - 20 Dec: recipe domain + tests.
 - 21 Dec 00:52: Cook UI (CookScreen, RecipeDetailScreen, CookPreferencesScreen, ViewModels). Cleaned: unused strings, legacy API, empty tests, theme imports. Schema 6. Build verified offline.
+- 21 Dec 14:37: **GitHub + Releases setup.** Initialized git repo, 2 commits (initial + gitignore cleanup). APK moved from local to GitHub Releases. handoff.md updated with GitHub workflow. `.gitignore` enforces no APK in repo.
+
 - 21 Dec 14:32: **OCR + auto-fill.** TextRecognitionUtil extracts dates (DD/MM/YYYY, YYYY-MM-DD, etc.) + freshness (X days/months) from ML Kit text recognition. AddUnitDateDialog shows recognizedDate as priority button. StockScanViewModel.recognizePackageText + updateItemFreshnessIfRecognized (preserves user override). BarcodeScannerScreen auto-calls freshness update in finishScan. Schema 7 adds indexes. Removed unused onRecognizeText button (camera frame capture future work). Added kotlinx-coroutines-play-services for Task.await. All tests pass. APK 88.6 MB.
 
