@@ -4,8 +4,8 @@ Android home-inventory app (Jetpack Compose, MVVM). Facts → Status → To Do �
 
 ## 1. Facts
 - Package `com.example.llmstock`; min SDK 23, target 37; EN + pt-PT.
-- Hilt 2.61 + KSP; Room 2.7.1, **schema 9** (migrations 1→9, exported to `app/schemas/`); DataStore settings.
-- Sync: Backblaze B2 native API, WorkManager every 30 min, SHA-1 dedup, last-write-wins by `lastUpdated`. Blank `imageUrl`/`warnDays`/`freshDays` never overwrites set; `subLocation` "" clears, absent keeps.
+- Hilt 2.61 + KSP; Room 2.7.1, **schema 10** (migrations 1 to 10, exported to `app/schemas/`); DataStore settings.
+- Sync: Backblaze B2 native API. Bucket: `changelog.json`, `locations/{roomId}.json` (+ `unassigned.json`), `images/*.jpg`, `sync.lock`. `data/sync/`: `SyncEngine` (locked sync, pure Kotlin), `SyncLock`, `ItemMerger` (3-way; stock deltas add), `LocationMerger`, `B2CloudStore`, `RoomLocalStore`, `ImageSync`; `B2SyncManager` wires them. Runs on app open, 30 s after edits (`worker/AutoSync`), every 30 min. Items soft-delete (`deleted`, kept 180 days); table `sync_baseline` holds last-synced copies. `SyncConflictResolver` is used only to migrate the old `llmstock_*.json` files.
 - Scan: CameraX 1.4.1, ML Kit barcode 17.3.0, text 16.0.1 + OCR (TextRecognitionUtil). Lookup: 4 Open*Facts → UPCitemdb.
 - Coil 2.7.0, Navigation Compose 2.8.9, kotlinx-coroutines-play-services 1.10.1 (Task.await).
 - Verify: `Set-Location -LiteralPath 'C:\Users\Vitaliy\LLM\LLM-Code'; .\gradlew compileDebugKotlin testDebugUnitTest assembleDebug --offline`
@@ -23,16 +23,16 @@ Android home-inventory app (Jetpack Compose, MVVM). Facts → Status → To Do �
 
 | Area | State |
 |---|---|
-| Stock CRUD, search, filter, 19 categories, 7 stores, EN/PT, bottom bar | Done |
-| Scan ±1, B2 round trip, batches, bought/opened dates, freshness (category defaults + per-item), Freezer, fixed sub-locations | Verified device (18 Dec), before user-defined rooms |
-| 5-catalog lookup, estimated expiry, per-item `warnDays`, Freshness screen | Built, not tested |
-| **OCR date+freshness from package text, auto-fill scanner dialog, auto-set item.freshDays if not user-set** | **Built, compile+test OK** |
-| Recipes: 8C domain, 8D Cook UI (list, detail, prefs, "I cooked this") | Built, not tested |
-| User-defined rooms and spots (Settings > Locations), text-file import, B2 sync | Emulator: import and screens OK |
-| Migrations to schema 9 | 7→9 run on emulator, item kept |
-| pt-PT | Main screens checked on emulator; not native-reviewed. Counts use plurals. View models return `UiMessage`; language applied in `MainActivity.attachBaseContext` |
+| Stock CRUD, search, filter, 19 categories, 7 stores, EN/PT | Done |
+| Scan ±1, batches, dates, freshness, B2 sync | Built; B2 not on real device/bucket |
+| 5-catalog lookup, `warnDays`, Freshness screen | Built, not tested |
+| OCR (dates + freshness from package text) | Built; camera frame capture pending |
+| Recipes: domain + Cook UI (list, detail, prefs) | Built, not tested |
+| User-defined rooms/spots, import, B2 sync | Built; B2 not on real device/bucket |
+| Schema 10 (soft delete, sync baseline, imageKey) | Built; 9→10 migration SQL verified |
+| pt-PT | Main screens checked; not native-reviewed |
 
-**21 Dec 2026 14:32:** compile ✓ (warnings: `menuAnchor()`, annotation targets), 138 tests ✓, `assembleDebug` ✓, APK 88.6 MB. OCR implemented: extracts dates/freshness from package text, auto-fills dialog, auto-sets freshDays (respects user override via B2 `SyncConflictResolver`). Device test + camera frame capture pending.
+**22 Dec 2026:** `assembleDebug` ✓, 154 unit tests ✓, APK 85.3 MB. B2 multi-device sync complete: per-room databases, changelog, lock, 3-way merge (stock adds, others last-write-wins, deletes sync), soft deletes (180d), JPEG pictures (1024 px, 85 quality), auto-sync (app open + 30s after edits + 30 min). Schema 10. Not tested on real B2 bucket or device.
 
 ## 3. Reference
 
@@ -75,49 +75,63 @@ Android home-inventory app (Jetpack Compose, MVVM). Facts → Status → To Do �
 - No category exempt from dates; 3d warning, no notifications; undated legacy grandfathered; cook takes 1/ingredient.
 
 ## 5. To Do
-0. **Rooms:** test B2 sync with two devices; show unassigned items on Home (today only search finds them).
-0b. **OCR is not reachable:** `recognizePackageText` has no UI caller (no camera frame capture).
-1. **Device test OCR:** real packages with visible expiry/freshness, scanner dialog auto-fill, item.freshDays set, B2 roundtrip.
-2. **Camera frame capture (future):** "Scan text" button in AddUnitDateDialog currently disabled (no frame API in Compose). Requires CameraX extension or manual ML Kit frame processing.
-3. **OCR refinement:** text month names (31 Dec, 31 Dezembro), more date formats (12/31), Portuguese hints (vencimento, validade, dentro de).
-4. **Device test other features:** Cook list/detail/prefs, all migrations 1→7 on real DB, freshness data source (USDA 403 error→keep guesses or manual download).
-5. **Hardening:** schema v7 test, B2 payload v5→v7 upgrade, old payload loads, locale/TZ, UI tests (back stack, tabs), TalkBack, large text, contrast, APK rebuild.
+
+**High Priority (Before Real Use)**
+1. **B2 device test:** two phones on a test bucket. Add item, sync, add same room on phone 2, scan −1 on both, sync both → check total dropped by 2. Delete item, take photo, sync both → check reach other phone. Sync both at once manually → one should report "another device is syncing".
+2. **9→10 migration test:** upgrade on a real phone with existing data (must not lose items or images). Check schema changed, soft-delete flag is 0, sync_baseline exists.
+3. **B2 key encryption:** currently stored plain-text. Encrypt in DataStore using Android Keystore (EncryptedSharedPreferences pattern or DataStore encryption).
+
+**Medium Priority**
+4. **Camera frame capture:** "Scan text" button in `AddUnitDateDialog` (currently stub). Requires CameraX extension API or manual ML Kit frame processing + ML Kit vision tasks.
+5. **OCR refinement:** text month names ("31 Dec", "31 Dezembro"), more date formats (12/31), Portuguese keywords (vencimento, validade, dentro de).
+6. **Unassigned items on Home:** currently only search finds them. Add filter or dedicated section.
+7. **Cook feature test:** Cook list/detail, recipe prefs, "I cooked this" on real device.
+
+**Low Priority**
+8. **Stale B2 lock cleanup:** set bucket lifecycle rule for old versions (B2 suggests; app handles missing versions).
+9. **Hardening tests:** UI tests (back stack, tabs, orientation), TalkBack, large text, contrast, locale/timezone edge cases.
+10. **Other device compatibility:** test with older app versions (they ignore B2 lock, write old file format; sync must handle both).
 
 
 ## 6. Known Issues
-**Rooms sync (not tested against a real bucket):** `llmstock_locations.json`, merged by `data/sync/LocationMerger` (last write wins per row via `updatedAt`, soft delete, same names folded onto the smallest id). Item `subLocation` uploads as "" when cleared; an absent field means an older app. Update all devices together.
 
-**Device test pending:** OCR on real packages, Cook UI, all feature flows, migrations 1→7 on real DB, B2 roundtrip.
+**Sync (not tested on real B2 or device):**
+- Unit tests use a fake bucket. B2 lock is advisory (no atomic create); small race risk.
+- Items deleted before this version may return once.
+- Update all devices together; old versions ignore the lock and write old files.
+- B2 key stored plain-text on the phone (todo: encrypt).
 
-**OCR limitations:**
-- No camera frame capture in Compose UI (button in AddUnitDateDialog currently removed). Requires CameraX extension API or manual frame processing.
-- Date formats: DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, YYYY-MM-DD. No text month names (e.g., "31 Dec", "31 Dezembro").
-- Keywords: EN (EXPIRY, BEST BY, USE BY, VALIDADE), PT (CONSUMIR, VALÁVEL, MESES). No other languages.
-- Edge case: OCR may fail in poor lighting or on reflective surfaces.
+**OCR:**
+- No camera frame capture in Compose UI. Date formats: DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, YYYY-MM-DD. No text month names or Portuguese keywords yet.
+- May fail in poor lighting or reflective surfaces.
 
-**Behavior:**
-- Scanner: no qty input, no undo; "Same as last" lasts while screen open. OCR result auto-sets freshDays only if item.freshDays==null (preserves user edit). Auto-set happens in `finishScan` after successful add, logged to Logcat.
-- "today" doesn't roll at midnight until state refresh. Freshness screen shows synced changes after reopen.
-- Older app drops `batches`/`freshDays` on upload. UPCitemdb: 100/day, 6/min, no key, often wrong (card shows source).
-- Open*Facts = ODbL (no attribution added). Opening printed-date item doesn't shorten date. B2-only images="No image" until sync.
-- PT strings not native-reviewed. Recipe match by name ("Chocolate de leite"=milk). Add-missing skips if any match exists. Compiler warnings: `menuAnchor()` deprecated, annotation targets on params.
+**Other:**
+- Scanner: no qty input, no undo; "Same as last" lasts while screen open.
+- "today" doesn't roll at midnight until state refresh.
+- Older app versions drop `batches`/`freshDays` on upload.
+- UPCitemdb: 100/day limit, 6/min limit, often inaccurate.
+- Open*Facts data under ODbL (no attribution added).
+- PT strings not native-reviewed. Recipe match by name ("Chocolate de leite" = milk).
 
 ## 7. Layout
 ```
 app/src/main/java/com/example/llmstock/
   api/         B2Api, OpenFoodFacts, UpcItemDb, BarcodeLookup
-  data/        AppSettings, SettingsManager, local/ (DAO, converters), model/, repository/, sync/
+  data/        AppSettings, SettingsManager, local/ (DAO, converters), model/, repository/
+  data/sync/   SyncEngine, SyncLock, ItemMerger, B2CloudStore, RoomLocalStore, ImageSync, B2SyncManager
   data/recipe/ RecipeModels, IngredientCatalog, RecipeMatcher, RecipeShopping, StarterRecipes
-  util/        IsoDate, ImageStorageUtil, TextRecognitionUtil (ML Kit OCR, extract date+freshness)
-  ui/, di/, worker/
-app/src/test/java/  15 test files, 141 unit tests (all pass)
-app/schemas/  up to 9.json (v8 adds locations, sub_locations; v9 their sync columns)
+  util/        IsoDate, ImageStorageUtil, TextRecognitionUtil (ML Kit OCR)
+  worker/      AutoSync, SyncScheduler, SyncWorker
+  ui/, di/
+app/src/test/java/  SyncFakes, 15 test files, 154 unit tests (all pass)
+app/schemas/  up to 10.json (v8: locations/sub_locations; v9: sync columns; v10: soft delete, imageKey)
 ```
 
 ## 8. Update rule
 After every change update this file: files changed, state, dependency/schema/layout changes. Edit sections in place; no narrative. One change-log line per session.
 
 ## 8. Change Log
+- 22 Dec: per-room cloud databases, changelog, lock, three-way merge, soft delete, JPEG pictures, auto-sync, schema 10.
 - 20 Dec: recipe domain + tests.
 - 21 Dec 00:52: Cook UI (CookScreen, RecipeDetailScreen, CookPreferencesScreen, ViewModels). Cleaned: unused strings, legacy API, empty tests, theme imports. Schema 6. Build verified offline.
 - 21 Dec 14:37: **GitHub + Releases setup.** Initialized git repo, 2 commits (initial + gitignore cleanup). APK moved from local to GitHub Releases. handoff.md updated with GitHub workflow. `.gitignore` enforces no APK in repo.
