@@ -36,12 +36,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.llmstock.R
+import com.example.llmstock.data.recipe.StarterRecipes
 import com.example.llmstock.data.model.Item
 import com.example.llmstock.data.recipe.IngredientMatch
 import com.example.llmstock.data.recipe.MatchState
@@ -103,7 +105,7 @@ fun RecipeDetailScreen(
             item {
                 Text(
                     stringResource(R.string.cook_minutes, recipe.minutes) + " · " +
-                        stringResource(R.string.cook_servings, recipe.servings),
+                        pluralStringResource(R.plurals.cook_servings, recipe.servings, recipe.servings),
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -135,7 +137,7 @@ fun RecipeDetailScreen(
             }
             item {
                 Text(
-                    stringResource(R.string.cook_source, recipe.source),
+                    stringResource(R.string.cook_source, if (recipe.source == StarterRecipes.SOURCE) stringResource(R.string.cook_starter_source) else recipe.source),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 12.dp)

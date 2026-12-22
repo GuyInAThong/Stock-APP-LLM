@@ -10,6 +10,7 @@ import com.example.llmstock.data.model.Item
 import com.example.llmstock.data.repository.LocationRepository
 import com.example.llmstock.data.repository.StockRepository
 import com.example.llmstock.data.sync.SyncResult
+import com.example.llmstock.R
 import com.example.llmstock.util.IsoDate
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +41,7 @@ data class HomeUiState(
     /** Today as ISO text, carried in state so the cards and the filter agree on the same day. */
     val today: String = "",
     val isSyncing: Boolean = false,
-    val syncMessage: String? = null,
+    val syncMessage: UiMessage? = null,
     val hasB2Credentials: Boolean = false
 )
 
@@ -53,7 +54,7 @@ class HomeViewModel @Inject constructor(
 
     private val _searchQuery = MutableStateFlow("")
     private val _isSyncing = MutableStateFlow(false)
-    private val _syncMessage = MutableStateFlow<String?>(null)
+    private val _syncMessage = MutableStateFlow<UiMessage?>(null)
 
     val uiState: StateFlow<HomeUiState> = combine(
         repository.getAllItems(),
@@ -116,9 +117,9 @@ class HomeViewModel @Inject constructor(
             _isSyncing.value = true
             _syncMessage.value = null
             _syncMessage.value = when (val result = repository.syncWithBackblaze()) {
-                is SyncResult.Success -> "Synced ${result.syncedCount} items"
-                SyncResult.MissingCredentials -> "Configure Backblaze B2 credentials in Settings"
-                is SyncResult.Error -> result.message
+                is SyncResult.Success -> UiMessage(R.string.sync_done, listOf(result.syncedCount))
+                SyncResult.MissingCredentials -> UiMessage(R.string.sync_missing_credentials)
+                is SyncResult.Error -> UiMessage(R.string.sync_failed, listOf(result.message))
             }
             _isSyncing.value = false
         }

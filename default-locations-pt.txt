@@ -1,0 +1,28 @@
+# Exemplo de ficheiro de localizações para o LLMStock.
+# Importe em Definições > Localizações > Importar de ficheiro.
+# Uma divisão por linha; os locais são indentados com um espaço ou tabulação.
+
+Frigorífico
+  Prateleira de cima
+  Prateleira do meio
+  Prateleira de baixo
+  Gaveta da esquerda
+  Gaveta da direita
+Congelador
+  Gaveta da esquerda, de cima
+  Gaveta da esquerda, do meio
+  Gaveta da esquerda, de baixo
+  Gaveta da direita, de cima
+  Gaveta da direita, do meio
+  Gaveta da direita, de baixo
+Despensa
+  Prateleira de cima
+  Segunda prateleira a contar de cima
+  Terceira prateleira a contar de cima
+  Terceira prateleira a contar de baixo
+  Segunda prateleira a contar de baixo
+  Prateleira de baixo
+  Chão
+Escritório
+  Caixa de cima
+  Caixa de baixo

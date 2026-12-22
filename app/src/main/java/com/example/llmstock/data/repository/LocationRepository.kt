@@ -26,16 +26,20 @@ class LocationRepository @Inject constructor(
         return entity
     }
 
-    suspend fun renameLocation(id: String, newName: String) {
+    suspend fun renameLocation(id: String, newName: String): Boolean {
         val trimmed = newName.trim()
-        if (trimmed.isEmpty()) return
-        val current = dao.getLocationsSync().firstOrNull { it.id == id } ?: return
-        dao.updateLocation(current.copy(name = trimmed))
+        if (trimmed.isEmpty()) return false
+        val rooms = dao.getLocationsSync()
+        if (rooms.any { it.id != id && it.name.equals(trimmed, ignoreCase = true) }) return false
+        val current = rooms.firstOrNull { it.id == id } ?: return false
+        dao.updateLocation(current.copy(name = trimmed, updatedAt = System.currentTimeMillis()))
+        return true
     }
 
     /** Deletes the room and its spots. Items that pointed at it are unassigned, never deleted. */
     suspend fun deleteLocation(id: String) {
         dao.clearLocationOnItems(id)
+        dao.deleteSubLocationsOf(id)
         dao.deleteLocation(id)
     }
 
@@ -49,11 +53,14 @@ class LocationRepository @Inject constructor(
         return entity
     }
 
-    suspend fun renameSubLocation(id: String, newName: String) {
+    suspend fun renameSubLocation(id: String, newName: String): Boolean {
         val trimmed = newName.trim()
-        if (trimmed.isEmpty()) return
-        val current = dao.getSubLocationsSync().firstOrNull { it.id == id } ?: return
-        dao.updateSubLocation(current.copy(name = trimmed))
+        if (trimmed.isEmpty()) return false
+        val spots = dao.getSubLocationsSync()
+        val current = spots.firstOrNull { it.id == id } ?: return false
+        if (spots.any { it.id != id && it.locationId == current.locationId && it.name.equals(trimmed, ignoreCase = true) }) return false
+        dao.updateSubLocation(current.copy(name = trimmed, updatedAt = System.currentTimeMillis()))
+        return true
     }
 
     /** Deletes the spot. Items pointing at it lose only the spot, keeping their room. */

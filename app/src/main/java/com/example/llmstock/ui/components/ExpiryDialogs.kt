@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import com.example.llmstock.R
@@ -37,8 +38,8 @@ fun expiryStatusText(status: ExpiryStatus): String? = when (status.level) {
     ExpiryLevel.TODAY ->
         stringResource(if (status.estimated) R.string.expiry_estimated_today else R.string.expiry_today)
     ExpiryLevel.SOON ->
-        if (status.estimated) stringResource(R.string.expiry_estimated_in_days, status.days ?: 0)
-        else stringResource(R.string.expiry_in_days, status.days ?: 0)
+        if (status.estimated) pluralStringResource(R.plurals.expiry_estimated_in_days, status.days ?: 0, status.days ?: 0)
+        else pluralStringResource(R.plurals.expiry_in_days, status.days ?: 0, status.days ?: 0)
     ExpiryLevel.OK, ExpiryLevel.NONE -> null
 }
 
@@ -97,7 +98,7 @@ fun AssignDateDialog(
             Row {
                 if (estimatedDays != null) {
                     TextButton(onClick = { onEstimated(units) }) {
-                        Text(stringResource(R.string.use_estimated_date, estimatedDays))
+                        Text(pluralStringResource(R.plurals.use_estimated_date, estimatedDays, estimatedDays))
                     }
                 }
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }

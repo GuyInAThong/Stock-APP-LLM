@@ -74,7 +74,7 @@ A smart home inventory management app for Android with **OCR-based expiry date a
 - **Coil** 2.7.0 (image loading)
 
 ### Database & State
-- **Room** 2.7.1 (local SQLite, schema v8)
+- **Room** 2.7.1 (local SQLite, schema v9)
 - **DataStore** 1.1.4 (settings, app preferences)
 - **Hilt** 2.61 (DI + KSP annotation processing)
 
@@ -170,7 +170,7 @@ A smart home inventory management app for Android with **OCR-based expiry date a
 
 ## 🗄️ Database Schema
 
-**Version**: 8 (auto-migrates from v1 on upgrade)
+**Version**: 9 (auto-migrates from v1 on upgrade)
 
 ### Main Entity: Item
 ```kotlin
@@ -216,6 +216,7 @@ data class Batch(
 - **5→6**: Added freshDays, warnDays
 - **6→7**: Indexes on freshDays, warnDays (v7.json in `app/schemas/`)
 - **7→8**: Added locations and sub_locations tables
+- **8→9**: Sync columns on locations and sub_locations
 
 ---
 
@@ -233,8 +234,7 @@ data class Batch(
 | Office | 365 | No estimates |
 
 ### Rooms & Sub-Locations
-Rooms and spots are defined by you; a new install starts with none. Rooms are stored per device and are not synced yet.
-- **Office**: Shelves, drawers
+Rooms and spots are defined by you; a new install starts with none. Rooms and spots sync through your Backblaze B2 bucket.
 
 
 
@@ -290,7 +290,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 1. **Device validation**: OCR on real packages, Cook UI test, migrations on real DB
 2. **Camera frame capture**: CameraX extension API or manual frame processing
 3. **OCR refinement**: Text month names, more date formats, Portuguese hints
-4. **Hardening**: Schema v8 test, B2 payload v5→v7 upgrade, locale/TZ validation, UI tests, accessibility (TalkBack, large text)
+4. **Hardening**: Schema v9 test, B2 payload v5→v7 upgrade, locale/TZ validation, UI tests, accessibility (TalkBack, large text)
 
 **Contributing Guide**: TBA — currently single developer
 
@@ -328,7 +328,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 - **[handoff.md](handoff.md)**: Complete project documentation (facts, status, design, to-do, known issues)
 - **[RELEASES.md](RELEASES.md)**: Release management guide + GitHub Actions setup
-- **[app/schemas/](app/schemas/)**: Room database schema migrations (v1-v8)
+- **[app/schemas/](app/schemas/)**: Room database schema migrations (v1-v9)
 
 ---
 

@@ -47,8 +47,8 @@ object SyncConflictResolver {
                             resolved = resolved.copy(imageUrl = local.imageUrl)
                         }
                         // An older app version does not know about subLocation, so its upload has none.
-                        // Letting it win would quietly lose the spot; an absent value is not a deletion.
-                        if (remote.subLocation.isNullOrBlank() && !local.subLocation.isNullOrBlank()) {
+                        // An absent value is not a deletion; this version uploads "" when the spot was cleared.
+                        if (remote.subLocation == null && !local.subLocation.isNullOrBlank()) {
                             resolved = resolved.copy(subLocation = local.subLocation)
                         }
                         if (remote.warnDays == null && local.warnDays != null) {
@@ -65,7 +65,7 @@ object SyncConflictResolver {
                         if (local.imageUrl.isNullOrBlank() && !remote.imageUrl.isNullOrBlank()) {
                             resolved = resolved.copy(imageUrl = remote.imageUrl)
                         }
-                        if (local.subLocation.isNullOrBlank() && !remote.subLocation.isNullOrBlank()) {
+                        if (local.subLocation == null && remote.subLocation != null) {
                             resolved = resolved.copy(subLocation = remote.subLocation)
                         }
                         if (local.warnDays == null && remote.warnDays != null) {

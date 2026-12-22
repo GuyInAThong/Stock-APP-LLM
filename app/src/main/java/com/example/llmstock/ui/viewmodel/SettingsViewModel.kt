@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.llmstock.R
 import com.example.llmstock.data.SettingsManager
 import com.example.llmstock.data.repository.StockRepository
 import com.example.llmstock.data.sync.SyncResult
@@ -26,7 +27,7 @@ data class SettingsUiState(
     val lastSyncTimestamp: Long = 0L,
     val lastSyncStatus: String = "",
     val isSyncing: Boolean = false,
-    val feedbackMessage: String? = null
+    val feedbackMessage: UiMessage? = null
 )
 
 @HiltViewModel
@@ -39,7 +40,7 @@ class SettingsViewModel @Inject constructor(
     private val _b2ApplicationKey = MutableStateFlow<String?>(null)
     private val _b2BucketId = MutableStateFlow<String?>(null)
     private val _isSyncing = MutableStateFlow(false)
-    private val _feedbackMessage = MutableStateFlow<String?>(null)
+    private val _feedbackMessage = MutableStateFlow<UiMessage?>(null)
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsManager.appSettingsFlow,
@@ -87,7 +88,7 @@ class SettingsViewModel @Inject constructor(
             _b2KeyId.value = null
             _b2ApplicationKey.value = null
             _b2BucketId.value = null
-            _feedbackMessage.value = "Credentials saved"
+            _feedbackMessage.value = UiMessage(R.string.credentials_saved)
         }
     }
 
@@ -96,12 +97,12 @@ class SettingsViewModel @Inject constructor(
             try {
                 val content = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                 if (content.isNullOrBlank()) {
-                    _feedbackMessage.value = "Import failed: file is empty"
+                    _feedbackMessage.value = UiMessage(R.string.import_file_empty)
                     return@launch
                 }
                 val parsed = parseB2Credentials(content)
                 if (parsed == null) {
-                    _feedbackMessage.value = "Import failed: need Key ID, Application Key, and Bucket ID"
+                    _feedbackMessage.value = UiMessage(R.string.import_credentials_incomplete)
                     return@launch
                 }
                 val (keyId, applicationKey, bucketId) = parsed
@@ -113,9 +114,9 @@ class SettingsViewModel @Inject constructor(
                 _b2KeyId.value = null
                 _b2ApplicationKey.value = null
                 _b2BucketId.value = null
-                _feedbackMessage.value = "Credentials imported"
+                _feedbackMessage.value = UiMessage(R.string.credentials_imported)
             } catch (e: Exception) {
-                _feedbackMessage.value = "Import failed: ${e.message ?: "unknown error"}"
+                _feedbackMessage.value = UiMessage(R.string.import_failed, listOf(e.message.orEmpty()))
             }
         }
     }
@@ -189,9 +190,9 @@ class SettingsViewModel @Inject constructor(
                 bucketId = current.b2BucketId
             )
             _feedbackMessage.value = when (val result = repository.syncWithBackblaze()) {
-                is SyncResult.Success -> "Synced ${result.syncedCount} items"
-                SyncResult.MissingCredentials -> "Please enter all Backblaze B2 credentials"
-                is SyncResult.Error -> result.message
+                is SyncResult.Success -> UiMessage(R.string.sync_done, listOf(result.syncedCount))
+                SyncResult.MissingCredentials -> UiMessage(R.string.sync_missing_credentials)
+                is SyncResult.Error -> UiMessage(R.string.sync_failed, listOf(result.message))
             }
             _isSyncing.value = false
         }

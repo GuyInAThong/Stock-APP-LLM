@@ -9,7 +9,10 @@
     <string name="fresh_days_short_label">Dura</string>
     <string name="warn_days_short_label">Avisar</string>
     <string name="warn_days_hint">Em branco usa o aviso partilhado acima.</string>
-    <string name="use_soon_count">%1$d itens</string>
+    <plurals name="use_soon_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d itens</item>
+    </plurals>
     <string name="batch_dates_title">Compra e abertura</string>
     <string name="bought_on">Comprado em</string>
     <string name="opened_on">Aberto em</string>
@@ -56,8 +59,14 @@
     <string name="close">Fechar</string>
     <string name="no_image">Sem imagem</string>
     <string name="items">Itens</string>
-    <string name="items_count">%d itens</string>
-    <string name="total_items_count">Inventário total: %d itens</string>
+    <plurals name="items_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d itens</item>
+    </plurals>
+    <plurals name="total_items_count">
+        <item quantity="one">InventÃ¡rio total: %d item</item>
+        <item quantity="other">Inventário total: %d itens</item>
+    </plurals>
     <string name="add_item">Adicionar Item</string>
     <string name="edit_item">Editar Item</string>
     <string name="item_name">Nome</string>
@@ -131,7 +140,10 @@
     <string name="batch_row">%1$d × %2$s</string>
     <string name="expiry_expired">Expirado</string>
     <string name="expiry_today">Expira hoje</string>
-    <string name="expiry_in_days">Em %1$d dias</string>
+    <plurals name="expiry_in_days">
+        <item quantity="one">Em %1$d dia</item>
+        <item quantity="other">Em %1$d dias</item>
+    </plurals>
     <string name="scan_expiry_title">Validade de %1$s</string>
     <string name="scan_same_as_last">Igual à última: %1$s</string>
     <string name="scan_choose_batch">Retirar %1$s de que lote?</string>
@@ -140,16 +152,28 @@
     <string name="use_soon">Usar em breve</string>
     <string name="expiry_warning_title">Aviso de validade</string>
     <string name="expiry_warning_hint">Mostrar \"usar em breve\" este número de dias antes de um artigo expirar.</string>
-    <string name="expiry_warning_days">%1$d dias</string>
+    <plurals name="expiry_warning_days">
+        <item quantity="one">%1$d dia</item>
+        <item quantity="other">%1$d dias</item>
+    </plurals>
     <string name="expiry_warning_off">Desligado (só no próprio dia)</string>
     <string name="fresh_days_label">Bom durante (dias) sem data impressa</string>
-    <string name="fresh_days_default_hint">Predefinição desta categoria: %1$d dias</string>
+    <plurals name="fresh_days_default_hint">
+        <item quantity="one">PredefiniÃ§Ã£o desta categoria: %1$d dia</item>
+        <item quantity="other">Predefinição desta categoria: %1$d dias</item>
+    </plurals>
     <string name="fresh_days_none_hint">Sem predefinição nesta categoria. Indique um número para permitir datas estimadas.</string>
-    <string name="use_estimated_date">Sem data impressa: bom durante %1$d dias</string>
+    <plurals name="use_estimated_date">
+        <item quantity="one">Sem data impressa: bom durante %1$d dia</item>
+        <item quantity="other">Sem data impressa: bom durante %1$d dias</item>
+    </plurals>
     <string name="estimated_batch_row">%1$d × ~%2$s (estimado)</string>
     <string name="expiry_estimated_expired">Provavelmente expirado</string>
     <string name="expiry_estimated_today">Usar hoje</string>
-    <string name="expiry_estimated_in_days">Usar em %1$d dias</string>
+    <plurals name="expiry_estimated_in_days">
+        <item quantity="one">Usar em %1$d dia</item>
+        <item quantity="other">Usar em %1$d dias</item>
+    </plurals>
     <string name="settings_freshness">Períodos de frescura</string>
     <string name="settings_freshness_hint">Durante quanto tempo os produtos sem data impressa se mantêm bons. Deixe vazio para usar a predefinição da categoria.</string>
     <string name="settings_freshness_empty">Ainda sem artigos.</string>
@@ -159,7 +183,10 @@
     <string name="cook_preferences">Dieta e alergias</string>
     <string name="cook_have_count">Tem %1$d de %2$d</string>
     <string name="cook_minutes">%1$d min</string>
-    <string name="cook_servings">%1$d doses</string>
+    <plurals name="cook_servings">
+        <item quantity="one">%1$d dose</item>
+        <item quantity="other">%1$d doses</item>
+    </plurals>
     <string name="cook_uses_soon">Usa %1$d artigo(s) a gastar em breve</string>
     <string name="cook_disliked">Tem algo de que não gosta</string>
     <string name="cook_hidden">%1$d receita(s) ocultada(s) pela sua dieta ou alergias</string>
@@ -215,7 +242,7 @@
     <string name="unit_cup">chávena</string>
     <string name="unit_pinch">pitada</string>
     <string name="unit_to_taste">q.b.</string>
-    <string name="scan_recognize_text">Scan texto</string>
+    <string name="scan_recognize_text">Ler texto</string>
     <string name="scan_recognized_date">Data: %1$s</string>
     <string name="scan_recognized_freshness">Dura %1$d dias</string>
     <string name="scan_no_text_found">Nenhuma data ou frescura encontrada</string>
@@ -227,5 +254,21 @@
     <string name="add_sub_location">Adicionar local</string>
     <string name="import_locations">Importar de ficheiro</string>
     <string name="locations_import_hint">Uma divisão por linha; indente os locais com um espaço ou tabulação sob a respetiva divisão. Linhas que comecem com # são ignoradas.</string>
+    <string name="already_exists">Já existe</string>
+    <string name="import_file_empty">A importação falhou: o ficheiro está vazio</string>
+    <string name="import_failed">A importação falhou: %1$s</string>
+    <string name="locations_imported">Divisões adicionadas: %1$d. Locais adicionados: %2$d</string>
+    <string name="credentials_saved">Credenciais guardadas</string>
+    <string name="credentials_imported">Credenciais importadas</string>
+    <string name="import_credentials_incomplete">A importação falhou: são necessários o ID da chave, a chave de aplicação e o ID do bucket</string>
+    <string name="sync_done">Itens sincronizados: %1$d</string>
+    <string name="sync_missing_credentials">Introduza as credenciais Backblaze B2 nas Definições</string>
+    <string name="sync_failed">A sincronização falhou: %1$s</string>
+    <string name="rename">Mudar o nome</string>
+    <string name="increase_value">Aumentar %1$s</string>
+    <string name="decrease_value">Diminuir %1$s</string>
+    <string name="lookup_failed">A pesquisa online falhou. Verifique a ligação e tente novamente.</string>
+    <string name="cook_starter_source">Conjunto inicial LLM-Stock (escrito para esta aplicação)</string>
+    <string name="product_fallback_name">Produto %1$s</string>
 </resources>
 

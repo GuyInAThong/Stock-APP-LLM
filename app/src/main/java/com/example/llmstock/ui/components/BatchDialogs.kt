@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.llmstock.R
@@ -64,7 +65,7 @@ fun AddUnitDateDialog(
                 }
                 if (estimatedDays != null) {
                     OutlinedButton(onClick = onEstimated, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.use_estimated_date, estimatedDays))
+                        Text(pluralStringResource(R.plurals.use_estimated_date, estimatedDays, estimatedDays))
                     }
                 }
             }

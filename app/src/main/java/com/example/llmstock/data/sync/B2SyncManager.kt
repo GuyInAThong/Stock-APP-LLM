@@ -9,6 +9,7 @@ import com.example.llmstock.api.B2ListBucketsRequest
 import com.example.llmstock.api.B2ListFilesRequest
 import com.example.llmstock.data.SettingsManager
 import com.example.llmstock.data.local.ItemDao
+import com.example.llmstock.data.local.LocationDao
 import com.example.llmstock.data.model.Item
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -37,6 +38,7 @@ class B2SyncManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val b2ApiService: B2ApiService,
     private val itemDao: ItemDao,
+    private val locationDao: LocationDao,
     private val settingsManager: SettingsManager,
     private val gson: Gson
 ) {
@@ -44,6 +46,8 @@ class B2SyncManager @Inject constructor(
     companion object {
         private const val INVENTORY_FILE_NAME = "llmstock_items.json"
         private const val IMAGES_PREFIX = "images/"
+        private const val LOCATIONS_FILE_NAME = "llmstock_locations.json"
+        private const val DATA_PREFIX = "llmstock_"
     }
 
     suspend fun sync(): SyncResult = withContext(Dispatchers.IO) {
@@ -73,7 +77,30 @@ class B2SyncManager @Inject constructor(
                 authToken = auth.authorizationToken,
                 request = B2ListFilesRequest(bucketId = settings.b2BucketId, maxFileCount = 1000)
             )
-            val remoteFilesByName = filesResponse.files.associateBy { it.fileName }
+            // Listed again by prefix: with many images the data files can fall outside the first page.
+            val dataFiles = b2ApiService.listFileNames(
+                url = "${auth.apiUrl}/b2api/v2/b2_list_file_names",
+                authToken = auth.authorizationToken,
+                request = B2ListFilesRequest(bucketId = settings.b2BucketId, prefix = DATA_PREFIX)
+            )
+            val remoteFilesByName = (filesResponse.files + dataFiles.files).associateBy { it.fileName }
+
+            // Rooms go first so items can be repaired against the merged list.
+            val remoteRooms = if (remoteFilesByName.containsKey(LOCATIONS_FILE_NAME)) {
+                val url = "${auth.downloadUrl}/file/$bucketName/$LOCATIONS_FILE_NAME"
+                val json = b2ApiService.downloadFile(url, auth.authorizationToken).string()
+                gson.fromJson(json, LocationsPayload::class.java) ?: LocationsPayload()
+            } else {
+                null
+            }
+            val localRooms = LocationsPayload(locationDao.getAllLocationRows(), locationDao.getAllSubLocationRows())
+            val rooms = LocationMerger.merge(localRooms, remoteRooms ?: LocationsPayload())
+            (rooms.locations - localRooms.locations.toSet()).forEach { locationDao.insertLocation(it) }
+            (rooms.subLocations - localRooms.subLocations.toSet()).forEach { locationDao.insertSubLocation(it) }
+            val hasRooms = rooms.locations.isNotEmpty()
+            if (hasRooms && rooms != remoteRooms) {
+                uploadJson(LOCATIONS_FILE_NAME, gson.toJson(rooms), auth.apiUrl, auth.authorizationToken, settings.b2BucketId)
+            }
 
             val remoteItems: List<Item> = if (remoteFilesByName.containsKey(INVENTORY_FILE_NAME)) {
                 val downloadUrl = "${auth.downloadUrl}/file/$bucketName/$INVENTORY_FILE_NAME"
@@ -98,7 +125,15 @@ class B2SyncManager @Inject constructor(
                 uploaded
             }
 
-            val mergeResult = SyncConflictResolver.merge(localItems, remoteItems)
+            val resolved = SyncConflictResolver.merge(localItems, remoteItems)
+            val repaired = LocationMerger.repairItems(resolved.mergedItems, rooms)
+            val changed = repaired - resolved.mergedItems.toSet()
+            val mergeResult = SyncMergeResult(
+                mergedItems = repaired,
+                itemsToSaveLocally = (resolved.itemsToSaveLocally.map { it.id } + changed.map { it.id }).toSet()
+                    .let { ids -> repaired.filter { it.id in ids } },
+                needsRemoteUpload = resolved.needsRemoteUpload || changed.isNotEmpty()
+            )
 
             val finalizedLocalSaves = mergeResult.itemsToSaveLocally.map { item ->
                 downloadRemoteImageIfNeeded(
@@ -135,7 +170,7 @@ class B2SyncManager @Inject constructor(
 
             settingsManager.updateSyncStatus(
                 System.currentTimeMillis(),
-                "Synced ${mergeResult.mergedItems.size} items"
+                "OK:${mergeResult.mergedItems.size}"
             )
 
             SyncResult.Success(
@@ -145,7 +180,7 @@ class B2SyncManager @Inject constructor(
             )
         } catch (e: Exception) {
             val errorMsg = e.localizedMessage ?: "Sync failed"
-            settingsManager.updateSyncStatus(System.currentTimeMillis(), "Error: $errorMsg")
+            settingsManager.updateSyncStatus(System.currentTimeMillis(), "ERR:$errorMsg")
             SyncResult.Error(errorMsg)
         }
     }
@@ -182,7 +217,13 @@ class B2SyncManager @Inject constructor(
                 item
             }
         }
-        val jsonBytes = gson.toJson(itemsForRemote).toByteArray(Charsets.UTF_8)
+        // "" (not null) tells other devices the spot was cleared; older app versions omit the field.
+        val json = gson.toJson(itemsForRemote.map { it.copy(subLocation = it.subLocation.orEmpty()) })
+        uploadJson(INVENTORY_FILE_NAME, json, apiUrl, authToken, bucketId)
+    }
+
+    private suspend fun uploadJson(fileName: String, json: String, apiUrl: String, authToken: String, bucketId: String) {
+        val jsonBytes = json.toByteArray(Charsets.UTF_8)
         val uploadUrlResp = b2ApiService.getUploadUrl(
             url = "$apiUrl/b2api/v2/b2_get_upload_url",
             authToken = authToken,
@@ -191,7 +232,7 @@ class B2SyncManager @Inject constructor(
         b2ApiService.uploadFile(
             uploadUrl = uploadUrlResp.uploadUrl,
             uploadAuthToken = uploadUrlResp.authorizationToken,
-            encodedFileName = encodeB2FileName(INVENTORY_FILE_NAME),
+            encodedFileName = encodeB2FileName(fileName),
             contentType = "application/json",
             sha1Hex = sha1Hex(jsonBytes),
             body = jsonBytes.toRequestBody("application/json".toMediaType())

@@ -93,6 +93,17 @@ class SyncConflictResolverTest {
     }
 
     @Test
+    fun merge_clearsSpotWhenNewerRemoteSendsAnEmptyOne() {
+        // "" means the user removed the spot; only an absent field (null) keeps the local one.
+        val local = listOf(sampleItem(id = "1", lastUpdated = 100L, subLocation = "spot"))
+        val remote = listOf(sampleItem(id = "1", lastUpdated = 200L, subLocation = ""))
+
+        val result = SyncConflictResolver.merge(local, remote)
+
+        assertEquals("", result.mergedItems.first().subLocation)
+    }
+
+    @Test
     fun merge_keepsLocalWarnDaysWhenAnOlderAppUploadedWithout() {
         val local = listOf(sampleItem(id = "1", lastUpdated = 100L, warnDays = 10))
         val remote = listOf(sampleItem(id = "1", lastUpdated = 200L, warnDays = null))

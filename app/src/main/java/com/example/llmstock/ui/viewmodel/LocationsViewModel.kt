@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.llmstock.R
 import com.example.llmstock.data.local.LocationEntity
 import com.example.llmstock.data.local.SubLocationEntity
 import com.example.llmstock.data.repository.LocationRepository
@@ -21,7 +22,7 @@ data class LocationsUiState(
     val subLocations: List<SubLocationEntity> = emptyList(),
     /** Room currently expanded to show/edit its sub-locations; null = none expanded. */
     val expandedLocationId: String? = null,
-    val feedbackMessage: String? = null
+    val feedbackMessage: UiMessage? = null
 ) {
     fun subLocationsFor(locationId: String): List<SubLocationEntity> =
         subLocations.filter { it.locationId == locationId }
@@ -33,7 +34,7 @@ class LocationsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _expandedLocationId = MutableStateFlow<String?>(null)
-    private val _feedbackMessage = MutableStateFlow<String?>(null)
+    private val _feedbackMessage = MutableStateFlow<UiMessage?>(null)
 
     val uiState: StateFlow<LocationsUiState> = combine(
         repository.getLocations(),
@@ -56,12 +57,14 @@ class LocationsViewModel @Inject constructor(
     fun addLocation(name: String) {
         viewModelScope.launch {
             val added = repository.addLocation(name)
-            _feedbackMessage.value = if (added == null) "Already exists" else null
+            _feedbackMessage.value = if (added == null) UiMessage(R.string.already_exists) else null
         }
     }
 
     fun renameLocation(id: String, newName: String) {
-        viewModelScope.launch { repository.renameLocation(id, newName) }
+        viewModelScope.launch {
+            if (!repository.renameLocation(id, newName)) _feedbackMessage.value = UiMessage(R.string.already_exists)
+        }
     }
 
     fun deleteLocation(id: String) {
@@ -78,12 +81,14 @@ class LocationsViewModel @Inject constructor(
     fun addSubLocation(locationId: String, name: String) {
         viewModelScope.launch {
             val added = repository.addSubLocation(locationId, name)
-            _feedbackMessage.value = if (added == null) "Already exists" else null
+            _feedbackMessage.value = if (added == null) UiMessage(R.string.already_exists) else null
         }
     }
 
     fun renameSubLocation(id: String, newName: String) {
-        viewModelScope.launch { repository.renameSubLocation(id, newName) }
+        viewModelScope.launch {
+            if (!repository.renameSubLocation(id, newName)) _feedbackMessage.value = UiMessage(R.string.already_exists)
+        }
     }
 
     fun deleteSubLocation(id: String) {
@@ -95,13 +100,13 @@ class LocationsViewModel @Inject constructor(
             try {
                 val content = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                 if (content.isNullOrBlank()) {
-                    _feedbackMessage.value = "Import failed: file is empty"
+                    _feedbackMessage.value = UiMessage(R.string.import_file_empty)
                     return@launch
                 }
                 val result = repository.importFromText(content)
-                _feedbackMessage.value = "Added ${result.locationsAdded} room(s), ${result.subLocationsAdded} spot(s)"
+                _feedbackMessage.value = UiMessage(R.string.locations_imported, listOf(result.locationsAdded, result.subLocationsAdded))
             } catch (e: Exception) {
-                _feedbackMessage.value = "Import failed: ${e.message ?: "unknown error"}"
+                _feedbackMessage.value = UiMessage(R.string.import_failed, listOf(e.message.orEmpty()))
             }
         }
     }

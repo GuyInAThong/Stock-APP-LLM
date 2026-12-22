@@ -25,6 +25,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -113,7 +114,7 @@ private fun RecipeCard(match: RecipeMatch, language: String, onClick: () -> Unit
                 listOf(
                     stringResource(R.string.cook_have_count, have, required.size),
                     stringResource(R.string.cook_minutes, match.recipe.minutes),
-                    stringResource(R.string.cook_servings, match.recipe.servings)
+                    pluralStringResource(R.plurals.cook_servings, match.recipe.servings, match.recipe.servings)
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium
             )

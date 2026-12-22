@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.llmstock.R
@@ -125,7 +126,7 @@ fun ExpirySection(
             label = { Text(stringResource(R.string.fresh_days_label)) },
             supportingText = {
                 Text(
-                    if (defaultFreshDays != null) stringResource(R.string.fresh_days_default_hint, defaultFreshDays)
+                    if (defaultFreshDays != null) pluralStringResource(R.plurals.fresh_days_default_hint, defaultFreshDays, defaultFreshDays)
                     else stringResource(R.string.fresh_days_none_hint)
                 )
             },

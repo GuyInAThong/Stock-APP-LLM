@@ -9,7 +9,10 @@
     <string name="fresh_days_short_label">Good for</string>
     <string name="warn_days_short_label">Warn</string>
     <string name="warn_days_hint">Blank uses the shared warning window above.</string>
-    <string name="use_soon_count">%1$d items</string>
+    <plurals name="use_soon_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
     <string name="batch_dates_title">Bought and opened</string>
     <string name="bought_on">Bought on</string>
     <string name="opened_on">Opened on</string>
@@ -56,8 +59,14 @@
     <string name="close">Close</string>
     <string name="no_image">No image</string>
     <string name="items">Items</string>
-    <string name="items_count">%d items</string>
-    <string name="total_items_count">Total inventory: %d items</string>
+    <plurals name="items_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <plurals name="total_items_count">
+        <item quantity="one">Total inventory: %d item</item>
+        <item quantity="other">Total inventory: %d items</item>
+    </plurals>
     <string name="add_item">Add Item</string>
     <string name="edit_item">Edit Item</string>
     <string name="item_name">Name</string>
@@ -131,7 +140,10 @@
     <string name="batch_row">%1$d × %2$s</string>
     <string name="expiry_expired">Expired</string>
     <string name="expiry_today">Expires today</string>
-    <string name="expiry_in_days">In %1$d days</string>
+    <plurals name="expiry_in_days">
+        <item quantity="one">In %1$d day</item>
+        <item quantity="other">In %1$d days</item>
+    </plurals>
     <string name="scan_expiry_title">Expiry date for %1$s</string>
     <string name="scan_same_as_last">Same as last: %1$s</string>
     <string name="scan_choose_batch">Take %1$s from which batch?</string>
@@ -140,16 +152,28 @@
     <string name="use_soon">Use soon</string>
     <string name="expiry_warning_title">Expiry warning</string>
     <string name="expiry_warning_hint">Show \"use soon\" this many days before an item expires.</string>
-    <string name="expiry_warning_days">%1$d days</string>
+    <plurals name="expiry_warning_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <string name="expiry_warning_off">Off (only on the day)</string>
     <string name="fresh_days_label">Good for (days) when no printed date</string>
-    <string name="fresh_days_default_hint">Default for this category: %1$d days</string>
+    <plurals name="fresh_days_default_hint">
+        <item quantity="one">Default for this category: %1$d day</item>
+        <item quantity="other">Default for this category: %1$d days</item>
+    </plurals>
     <string name="fresh_days_none_hint">No default for this category. Enter a number to allow estimated dates.</string>
-    <string name="use_estimated_date">No printed date: good for %1$d days</string>
+    <plurals name="use_estimated_date">
+        <item quantity="one">No printed date: good for %1$d day</item>
+        <item quantity="other">No printed date: good for %1$d days</item>
+    </plurals>
     <string name="estimated_batch_row">%1$d × ~%2$s (estimated)</string>
     <string name="expiry_estimated_expired">Probably expired</string>
     <string name="expiry_estimated_today">Use today</string>
-    <string name="expiry_estimated_in_days">Use within %1$d days</string>
+    <plurals name="expiry_estimated_in_days">
+        <item quantity="one">Use in %1$d day</item>
+        <item quantity="other">Use within %1$d days</item>
+    </plurals>
     <string name="settings_freshness">Freshness periods</string>
     <string name="settings_freshness_hint">How long products without a printed date stay good. Leave empty to use the category default.</string>
     <string name="settings_freshness_empty">No items yet.</string>
@@ -159,7 +183,10 @@
     <string name="cook_preferences">Diet and allergies</string>
     <string name="cook_have_count">Have %1$d of %2$d</string>
     <string name="cook_minutes">%1$d min</string>
-    <string name="cook_servings">%1$d servings</string>
+    <plurals name="cook_servings">
+        <item quantity="one">%1$d serving</item>
+        <item quantity="other">%1$d servings</item>
+    </plurals>
     <string name="cook_uses_soon">Uses %1$d item(s) to use soon</string>
     <string name="cook_disliked">Has something you dislike</string>
     <string name="cook_hidden">%1$d recipe(s) hidden by your diet or allergies</string>
@@ -227,5 +254,21 @@
     <string name="add_sub_location">Add spot</string>
     <string name="import_locations">Import from file</string>
     <string name="locations_import_hint">One room per line; indent spots with a space or tab under their room. Lines starting with # are ignored.</string>
+    <string name="already_exists">Already exists</string>
+    <string name="import_file_empty">Import failed: file is empty</string>
+    <string name="import_failed">Import failed: %1$s</string>
+    <string name="locations_imported">Rooms added: %1$d. Spots added: %2$d</string>
+    <string name="credentials_saved">Credentials saved</string>
+    <string name="credentials_imported">Credentials imported</string>
+    <string name="import_credentials_incomplete">Import failed: need Key ID, Application Key, and Bucket ID</string>
+    <string name="sync_done">Synced %1$d items</string>
+    <string name="sync_missing_credentials">Enter the Backblaze B2 credentials in Settings</string>
+    <string name="sync_failed">Sync failed: %1$s</string>
+    <string name="rename">Rename</string>
+    <string name="increase_value">Increase %1$s</string>
+    <string name="decrease_value">Decrease %1$s</string>
+    <string name="lookup_failed">The online lookup failed. Check the connection and try again.</string>
+    <string name="cook_starter_source">LLM-Stock starter set (written for this app)</string>
+    <string name="product_fallback_name">Product %1$s</string>
 </resources>
 

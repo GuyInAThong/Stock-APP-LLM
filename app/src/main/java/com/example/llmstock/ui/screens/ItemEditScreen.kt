@@ -250,7 +250,8 @@ private fun ItemEditForm(
                             }
                             Spacer(Modifier.height(8.dp))
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { viewModel.applyLookupResult() }) {
+                                val fallbackName = stringResource(R.string.product_fallback_name, uiState.barcode)
+                                Button(onClick = { viewModel.applyLookupResult(fallbackName) }) {
                                     Text(stringResource(R.string.apply_lookup))
                                 }
                             }
@@ -273,7 +274,7 @@ private fun ItemEditForm(
                         }
                     }
                 }
-                is OpenFoodFactsLookupResult.Error -> {
+                OpenFoodFactsLookupResult.Error -> {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(
@@ -282,7 +283,7 @@ private fun ItemEditForm(
                         )
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            Text(text = result.message, style = MaterialTheme.typography.bodyMedium)
+                            Text(text = stringResource(R.string.lookup_failed), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -588,14 +589,14 @@ private fun QuantityStepperField(
                     onClick = onIncrement,
                     modifier = Modifier.size(32.dp)
                 ) {
-                    Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Increase $label")
+                    Icon(Icons.Default.KeyboardArrowUp, contentDescription = stringResource(R.string.increase_value, label))
                 }
                 IconButton(
                     onClick = onDecrement,
                     enabled = value > 0,
                     modifier = Modifier.size(32.dp)
                 ) {
-                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Decrease $label")
+                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = stringResource(R.string.decrease_value, label))
                 }
             }
         }

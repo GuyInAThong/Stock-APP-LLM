@@ -91,7 +91,7 @@ sealed class OpenFoodFactsLookupResult {
         val source: LookupSource = LookupSource.OPEN_FOOD_FACTS
     ) : OpenFoodFactsLookupResult()
     data object NotFound : OpenFoodFactsLookupResult()
-    data class Error(val message: String) : OpenFoodFactsLookupResult()
+    data object Error : OpenFoodFactsLookupResult()
 }
 
 @HiltViewModel
@@ -375,21 +375,22 @@ class ItemEditViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         lookupInProgress = false,
-                        lookupResult = OpenFoodFactsLookupResult.Error(e.localizedMessage ?: "Lookup failed")
+                        lookupResult = OpenFoodFactsLookupResult.Error
                     )
                 }
             }
         }
     }
 
-    fun applyLookupResult() {
+    /** [fallbackName] is supplied by the screen so it is translated; used only when the catalog has no usable name. */
+    fun applyLookupResult(fallbackName: String) {
         val state = _uiState.value
         val result = state.lookupResult
         if (result is OpenFoodFactsLookupResult.Success) {
             val resolvedName = result.productName?.takeIf { it.isNotBlank() }
                 ?: result.brands?.takeIf { it.isNotBlank() }
                 ?: state.name.takeIf { it.isNotBlank() }
-                ?: "Product ${state.barcode}"
+                ?: fallbackName
             val resolvedImage = state.selectedOnlineImage
                 ?: result.imageUrl
                 ?: state.onlineImages.firstOrNull()

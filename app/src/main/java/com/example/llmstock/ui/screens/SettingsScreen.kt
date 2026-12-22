@@ -17,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -50,10 +51,11 @@ fun SettingsScreen(
         }
     }
 
+    val resources = LocalResources.current
     LaunchedEffect(uiState.feedbackMessage) {
         val msg = uiState.feedbackMessage
-        if (!msg.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(msg)
+        if (msg != null) {
+            snackbarHostState.showSnackbar(msg.text(resources))
             viewModel.clearFeedback()
         }
     }
@@ -251,7 +253,13 @@ private fun SettingsContent(
                 Text(text = lastSyncText, style = MaterialTheme.typography.bodyMedium)
                 if (uiState.lastSyncStatus.isNotBlank()) {
                     Text(
-                        text = uiState.lastSyncStatus,
+                        text = uiState.lastSyncStatus.let { status ->
+                            when {
+                                status.startsWith("OK:") -> stringResource(R.string.sync_done, status.drop(3).toIntOrNull() ?: 0)
+                                status.startsWith("ERR:") -> stringResource(R.string.sync_failed, status.drop(4))
+                                else -> status
+                            }
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

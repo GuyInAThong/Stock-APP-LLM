@@ -38,7 +38,9 @@ data class OpenFoodFactsProduct(
     val categories: String? = null,
     val quantity: String? = null
 ) {
-    fun bestName(): String? = listOf(productName, productNamePt, productNameEn, genericName, brands)
+    fun bestName(language: String = java.util.Locale.getDefault().language): String? =
+        (if (language == "pt") listOf(productNamePt, productName, productNameEn, genericName, brands)
+        else listOf(productName, productNamePt, productNameEn, genericName, brands))
         .firstOrNull { !it.isNullOrBlank() }
         ?.trim()
 

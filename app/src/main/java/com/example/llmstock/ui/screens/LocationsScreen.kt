@@ -20,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -47,10 +48,11 @@ fun LocationsScreen(
         uri?.let { viewModel.importFromUri(it, context) }
     }
 
+    val resources = LocalResources.current
     LaunchedEffect(uiState.feedbackMessage) {
         val msg = uiState.feedbackMessage
-        if (!msg.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(msg)
+        if (msg != null) {
+            snackbarHostState.showSnackbar(msg.text(resources))
             viewModel.clearFeedback()
         }
     }
@@ -151,7 +153,7 @@ private fun LocationRow(
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = { showRenameDialog = true }) {
-                    Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.edit_item))
+                    Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.rename))
                 }
                 IconButton(onClick = { showDeleteConfirm = true }) {
                     Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete), tint = MaterialTheme.colorScheme.error)
@@ -179,7 +181,7 @@ private fun LocationRow(
 
     if (showRenameDialog) {
         AddNameDialog(
-            title = stringResource(R.string.edit_item),
+            title = stringResource(R.string.rename),
             initialValue = location.name,
             onConfirm = { name ->
                 viewModel.renameLocation(location.id, name)
@@ -229,7 +231,7 @@ private fun SubLocationRow(
     ) {
         Text(text = sub.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         IconButton(onClick = { showRenameDialog = true }, modifier = Modifier.size(32.dp)) {
-            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.edit_item))
+            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.rename))
         }
         IconButton(onClick = { viewModel.deleteSubLocation(sub.id) }, modifier = Modifier.size(32.dp)) {
             Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete), tint = MaterialTheme.colorScheme.error)
@@ -237,7 +239,7 @@ private fun SubLocationRow(
     }
     if (showRenameDialog) {
         AddNameDialog(
-            title = stringResource(R.string.edit_item),
+            title = stringResource(R.string.rename),
             initialValue = sub.name,
             onConfirm = { name ->
                 viewModel.renameSubLocation(sub.id, name)

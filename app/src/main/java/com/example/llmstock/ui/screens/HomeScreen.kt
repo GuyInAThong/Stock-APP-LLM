@@ -50,6 +50,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,10 +80,11 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
+    val resources = LocalResources.current
     LaunchedEffect(uiState.syncMessage) {
         val msg = uiState.syncMessage
-        if (!msg.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(msg)
+        if (msg != null) {
+            snackbarHostState.showSnackbar(msg.text(resources))
             viewModel.clearSyncMessage()
         }
     }
@@ -105,7 +108,7 @@ fun HomeScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = stringResource(R.string.total_items_count, uiState.totalItemsCount),
+                            text = pluralStringResource(R.plurals.total_items_count, uiState.totalItemsCount, uiState.totalItemsCount),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -275,7 +278,7 @@ private fun UseSoonCard(count: Int, soonestName: String, onClick: () -> Unit) {
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = stringResource(R.string.use_soon_count, count),
+                        text = pluralStringResource(R.plurals.use_soon_count, count, count),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -329,7 +332,7 @@ private fun LocationCard(summary: LocationSummary, onClick: () -> Unit) {
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        stringResource(R.string.items_count, summary.totalCount),
+                        pluralStringResource(R.plurals.items_count, summary.totalCount, summary.totalCount),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
