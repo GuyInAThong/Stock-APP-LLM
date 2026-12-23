@@ -1,4 +1,4 @@
-package com.example.llmstock.data.model
+﻿package com.example.llmstock.data.model
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
@@ -34,10 +34,16 @@ data class Item(
     /** Deleted items stay as rows so the deletion reaches other devices. */
     @ColumnInfo(defaultValue = "0") val deleted: Boolean = false,
     /** Name of the picture in the bucket; null = not uploaded yet, or no picture. */
-    val imageKey: String? = null
+    val imageKey: String? = null,
+    /**
+     * When true (the default) this item appears on the shopping list whenever quantity <= minQuantity.
+     * Set to false for sporadically-bought items that should never trigger an automatic restock alert.
+     */
+    @ColumnInfo(defaultValue = "1") val autoRestock: Boolean = true
 ) {
+    /** True when the item is at or below its minimum AND [autoRestock] is enabled. */
     val isOutOfStock: Boolean
-        get() = quantity <= minQuantity
+        get() = quantity <= minQuantity && autoRestock
 
     val storeList: List<Store>
         get() = StoreListConverter.stringToStores(stores)

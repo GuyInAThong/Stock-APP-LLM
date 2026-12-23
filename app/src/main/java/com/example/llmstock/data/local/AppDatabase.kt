@@ -46,11 +46,11 @@ interface ItemDao {
     @Query("UPDATE items SET imageUrl = :path WHERE id = :id AND imageKey = :key")
     suspend fun setImagePath(id: String, key: String, path: String)
 
-    @Query("SELECT * FROM items WHERE quantity <= minQuantity AND deleted = 0 ORDER BY name ASC")
+    @Query("SELECT * FROM items WHERE quantity <= minQuantity AND autoRestock = 1 AND deleted = 0 ORDER BY name ASC")
     fun getOutOfStockItems(): Flow<List<Item>>
 }
 
-@Database(entities = [Item::class, LocationEntity::class, SubLocationEntity::class, SyncBaseline::class], version = 10, exportSchema = true)
+@Database(entities = [Item::class, LocationEntity::class, SubLocationEntity::class, SyncBaseline::class], version = 11, exportSchema = true)
 @TypeConverters(StoreListConverter::class, BatchListConverter::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun itemDao(): ItemDao
@@ -156,6 +156,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Per-item grocery-list control: existing rows default to 1 (auto-restock on), which preserves
+         * the behaviour every item had before this column existed.
+         */
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE items ADD COLUMN autoRestock INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
         fun getDatabase(context: android.content.Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 Room.databaseBuilder(
@@ -165,7 +175,8 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                     .addMigrations(
                         MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
-                        MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10
+                        MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
+                        MIGRATION_9_10, MIGRATION_10_11
                     )
                     .build().also { INSTANCE = it }
             }

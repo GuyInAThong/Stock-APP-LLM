@@ -23,6 +23,29 @@ class ModelTests {
     }
 
     @Test
+    fun item_autoRestockFalse_neverCountsAsOutOfStock() {
+        // Even below minimum, a sporadic item is not "out of stock" and should not appear on the grocery list.
+        val sporadic = Item(
+            name = "Truffles", barcode = null,
+            quantity = 0, minQuantity = 1,
+            location = "PANTRY", imageUrl = null,
+            autoRestock = false
+        )
+        assertFalse(sporadic.isOutOfStock)
+
+        // Flipping the flag back makes it out-of-stock again.
+        assertTrue(sporadic.copy(autoRestock = true).isOutOfStock)
+    }
+
+    @Test
+    fun item_autoRestockTrue_isDefaultAndWorksNormally() {
+        val item = Item(name = "Milk", barcode = null, quantity = 0, minQuantity = 1, location = "FRIDGE", imageUrl = null)
+        // Default is true — existing items are unaffected.
+        assertTrue(item.autoRestock)
+        assertTrue(item.isOutOfStock)
+    }
+
+    @Test
     fun item_withQuantityDelta_addsAndSubtractsButNeverGoesNegative() {
         val item = Item(name = "Milk", barcode = "123", quantity = 1, minQuantity = 0, location = "FRIDGE", imageUrl = null)
 

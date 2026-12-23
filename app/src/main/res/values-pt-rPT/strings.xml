@@ -282,5 +282,7 @@
     <string name="lookup_failed">A pesquisa online falhou. Verifique a ligação e tente novamente.</string>
     <string name="cook_starter_source">Conjunto inicial LLM-Stock (escrito para esta aplicação)</string>
     <string name="product_fallback_name">Produto %1$s</string>
+    <string name="auto_restock_label">Adicionar à lista de compras quando faltar</string>
+    <string name="auto_restock_hint">Quando desligado, este item nunca aparece na lista de compras, mesmo quando o stock acaba.</string>
 </resources>
 

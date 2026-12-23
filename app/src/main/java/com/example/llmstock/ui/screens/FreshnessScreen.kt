@@ -24,6 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -114,7 +115,8 @@ fun FreshnessScreen(
                         item = item,
                         globalLeadDays = expiryLeadDays,
                         onFreshDaysChange = { viewModel.setFreshDays(item.id, it) },
-                        onWarnDaysChange = { viewModel.setWarnDays(item.id, it) }
+                        onWarnDaysChange = { viewModel.setWarnDays(item.id, it) },
+                        onAutoRestockChange = { viewModel.setAutoRestock(item.id, it) }
                     )
                 }
             }
@@ -169,7 +171,8 @@ private fun FreshnessRow(
     item: Item,
     globalLeadDays: Int,
     onFreshDaysChange: (String) -> Unit,
-    onWarnDaysChange: (String) -> Unit
+    onWarnDaysChange: (String) -> Unit,
+    onAutoRestockChange: (Boolean) -> Unit
 ) {
     val default = FreshnessDefaults.forCategory(item.category)
     // Local text is the source of truth while typing. Keyed on the id only: re-keying on the saved value would
@@ -212,6 +215,30 @@ private fun FreshnessRow(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(
+                    text = stringResource(R.string.auto_restock_label),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                if (!item.autoRestock) {
+                    Text(
+                        text = stringResource(R.string.auto_restock_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Switch(
+                checked = item.autoRestock,
+                onCheckedChange = onAutoRestockChange
             )
         }
     }

@@ -61,6 +61,10 @@ class FreshnessViewModel @Inject constructor(
         viewModelScope.launch { repository.setWarnDays(itemId, parseWarnDaysInput(text)) }
     }
 
+    fun setAutoRestock(itemId: String, enabled: Boolean) {
+        viewModelScope.launch { repository.setAutoRestock(itemId, enabled) }
+    }
+
     fun setExpiryLeadDays(days: Int) {
         viewModelScope.launch { settingsManager.updateExpiryLeadDays(days) }
     }

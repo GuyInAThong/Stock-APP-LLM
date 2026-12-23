@@ -67,6 +67,13 @@ class StockRepository @Inject constructor(
         itemDao.updateItem(existing.copy(freshDays = clean, lastUpdated = System.currentTimeMillis()))
     }
 
+    /** Toggles whether this item appears on the shopping list when it runs low or out. */
+    suspend fun setAutoRestock(itemId: String, enabled: Boolean) {
+        val existing = itemDao.getItemById(itemId) ?: return
+        if (existing.autoRestock == enabled) return
+        itemDao.updateItem(existing.copy(autoRestock = enabled, lastUpdated = System.currentTimeMillis()))
+    }
+
     /** Sets the per-item warning window (null = back to the global setting). */
     suspend fun setWarnDays(itemId: String, days: Int?) {
         val existing = itemDao.getItemById(itemId) ?: return

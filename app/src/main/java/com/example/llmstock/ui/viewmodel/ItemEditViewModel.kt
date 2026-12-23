@@ -55,6 +55,8 @@ data class ItemEditUiState(
     val batches: List<Batch>? = null,
     /** Freshness period for undated products; null = category default. Edited in the item editor and in Settings. */
     val freshDays: Int? = null,
+    /** Whether this item appears on the shopping list when it is low or out. */
+    val autoRestock: Boolean = true,
     /** Undated units the item already had when it was opened; those are grandfathered, new ones are not. */
     val originalUntracked: Int = 0,
     val expiryError: Boolean = false,
@@ -161,6 +163,7 @@ class ItemEditViewModel @Inject constructor(
                         onlineImageUrl = existing.onlineImageUrl,
                         batches = existing.batches,
                         freshDays = existing.freshDays,
+                        autoRestock = existing.autoRestock,
                         originalUntracked = existing.untrackedQuantity,
                         isLoading = false
                     )
@@ -214,6 +217,10 @@ class ItemEditViewModel @Inject constructor(
     }
 
     /** Text-field input for the freshness period: digits only, blank clears it, capped at the maximum. */
+    fun onAutoRestockChange(enabled: Boolean) {
+        _uiState.update { it.copy(autoRestock = enabled) }
+    }
+
     fun onFreshDaysChange(text: String) {
         val digits = text.filter { it.isDigit() }.take(4)
         val value = digits.toIntOrNull()?.takeIf { it > 0 }?.coerceAtMost(FreshnessDefaults.MAX_DAYS)
@@ -436,7 +443,8 @@ class ItemEditViewModel @Inject constructor(
                 onlineImageUrl = state.onlineImageUrl,
                 lastUpdated = System.currentTimeMillis(),
                 batches = state.batches,
-                freshDays = state.freshDays
+                freshDays = state.freshDays,
+                autoRestock = state.autoRestock
             )
             if (state.isNewItem) {
                 repository.insertItem(item)

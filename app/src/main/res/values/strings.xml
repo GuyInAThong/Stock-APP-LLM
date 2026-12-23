@@ -282,5 +282,7 @@
     <string name="lookup_failed">The online lookup failed. Check the connection and try again.</string>
     <string name="cook_starter_source">LLM-Stock starter set (written for this app)</string>
     <string name="product_fallback_name">Product %1$s</string>
+    <string name="auto_restock_label">Add to grocery list when low</string>
+    <string name="auto_restock_hint">When off, this item never appears on the shopping list, even when it runs out.</string>
 </resources>
 
