@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.llmstock.data.SettingsManager
 import com.example.llmstock.data.local.LocationEntity
 import com.example.llmstock.data.model.Category
+import com.example.llmstock.data.model.DefaultLocations
 import com.example.llmstock.data.model.ExpiryLevel
 import com.example.llmstock.data.model.ExpiryStatus
 import com.example.llmstock.data.model.expiryStatus
@@ -29,6 +30,7 @@ data class LocationItemsUiState(
     val allSubLocations: List<com.example.llmstock.data.local.SubLocationEntity> = emptyList(),
     val isShoppingListMode: Boolean = false,
     val isUseSoonMode: Boolean = false,
+    val isUndeterminedMode: Boolean = false,
     val items: List<Item> = emptyList(),
     val categories: List<Pair<Category, Int>> = emptyList(),
     val selectedCategory: Category? = null,
@@ -80,8 +82,9 @@ class LocationItemsViewModel @Inject constructor(
     private val isShoppingListMode: Boolean = locationArg.equals("OUT_OF_STOCK", ignoreCase = true)
     /** The "Use soon" list: every room, pre-filtered to stock that needs attention. */
     private val isUseSoonMode: Boolean = locationArg.equals("USE_SOON", ignoreCase = true)
+    private val isUndeterminedMode: Boolean = locationArg.equals("UNDETERMINED", ignoreCase = true)
     private val locationIdArg: String? =
-        if (isShoppingListMode || isUseSoonMode) null
+        if (isShoppingListMode || isUseSoonMode || isUndeterminedMode) null
         else locationArg.substringBefore("?").takeIf { it.isNotBlank() }
     private val selectedCategory: Category? = savedStateHandle.get<String>("category")?.let(Category::byKey)
 
@@ -117,6 +120,7 @@ class LocationItemsViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val allSubLocations = flows[6] as List<com.example.llmstock.data.local.SubLocationEntity>
         val parsedLocation = allLocations.firstOrNull { it.id == locationIdArg }
+        val activeIds = allLocations.map { it.id }.toSet()
         val trimmed = query.trim()
         val today = IsoDate.today()
         fun matchesExpiry(item: Item): Boolean = when (expiryFilter) {
@@ -125,6 +129,7 @@ class LocationItemsViewModel @Inject constructor(
             ExpiryFilter.EXPIRED -> item.isExpired(today)
         }
         val filtered = items.filter { item ->
+            if (isUndeterminedMode && !DefaultLocations.isUndetermined(item.location, activeIds)) return@filter false
             val matchesQuery = trimmed.isBlank() ||
                 item.name.contains(trimmed, ignoreCase = true) ||
                 (item.barcode?.contains(trimmed, ignoreCase = true) == true) ||
@@ -149,6 +154,7 @@ class LocationItemsViewModel @Inject constructor(
             allSubLocations = allSubLocations,
             isShoppingListMode = isShoppingListMode,
             isUseSoonMode = isUseSoonMode,
+            isUndeterminedMode = isUndeterminedMode,
             items = filtered,
             categories = categoryCounts,
             selectedCategory = selectedCategory,
@@ -165,6 +171,7 @@ class LocationItemsViewModel @Inject constructor(
             location = null,
             isShoppingListMode = isShoppingListMode,
             isUseSoonMode = isUseSoonMode,
+            isUndeterminedMode = isUndeterminedMode,
             expiryFilter = _expiryFilter.value
         )
     )

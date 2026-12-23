@@ -55,6 +55,9 @@ class StockScanViewModel @Inject constructor(
         return date to freshness
     }
 
+    /** Runs the full OCR pipeline on the given camera frame and returns any expiry date found. */
+    suspend fun scanExpiryFromBitmap(bitmap: Bitmap): String? = TextRecognitionUtil.extractExpiryDate(bitmap)
+
     /** Updates item's freshness period if OCR found one, then returns it. */
     suspend fun updateItemFreshnessIfRecognized(barcode: String, recognizedFreshnessDays: Int?): Item? {
         if (recognizedFreshnessDays == null) return null

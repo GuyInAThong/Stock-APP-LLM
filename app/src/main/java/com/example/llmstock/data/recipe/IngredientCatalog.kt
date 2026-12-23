@@ -63,31 +63,48 @@ object IngredientCatalog {
     )
 
     private val BY_ID = ALL.associateBy { it.id }
+    private val COMBINING_MARKS = Regex("\\p{Mn}+")
+    private val NON_ALNUM = Regex("[^a-z0-9]+")
+
+    private data class IndexedIngredient(
+        val ingredient: Ingredient,
+        val paddedAliases: List<Pair<String, Int>>
+    )
+
+    private val INDEXED: List<IndexedIngredient> by lazy {
+        ALL.map { ing ->
+            val aliases = ing.aliases.map(::normalize)
+                .filter { it.isNotEmpty() }
+                .map { " $it " to it.length }
+            IndexedIngredient(ing, aliases)
+        }
+    }
 
     fun byId(id: String): Ingredient? = BY_ID[id]
 
     /** Lowercase, accents stripped, punctuation turned into spaces, whitespace collapsed. */
     fun normalize(text: String): String =
         Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD)
-            .replace(Regex("\\p{Mn}+"), "")
-            .replace(Regex("[^a-z0-9]+"), " ")
+            .replace(COMBINING_MARKS, "")
+            .replace(NON_ALNUM, " ")
             .trim()
-
-    /** Length of [ingredient]'s longest alias found in [itemName] as whole words, or 0 when none is. */
-    private fun matchLength(ingredient: Ingredient, itemName: String): Int {
-        val name = " ${normalize(itemName)} "
-        return ingredient.aliases.map(::normalize)
-            .filter { it.isNotEmpty() && name.contains(" $it ") }
-            .maxOfOrNull { it.length } ?: 0
-    }
 
     /** The ingredient [itemName] stands for: longest matching alias wins, ties go to catalog order. Null if none. */
     fun bestMatch(itemName: String): Ingredient? {
+        val name = " ${normalize(itemName)} "
         var best: Ingredient? = null
         var bestLength = 0
-        ALL.forEach { ing ->
-            val len = matchLength(ing, itemName)
-            if (len > bestLength) { best = ing; bestLength = len }
+        for (entry in INDEXED) {
+            var maxLen = 0
+            for ((padded, len) in entry.paddedAliases) {
+                if (len > maxLen && name.contains(padded)) {
+                    maxLen = len
+                }
+            }
+            if (maxLen > bestLength) {
+                best = entry.ingredient
+                bestLength = maxLen
+            }
         }
         return best
     }

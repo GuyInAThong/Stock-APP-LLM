@@ -7,7 +7,6 @@ data class AppSettings(
     val b2BucketId: String = "",
     val lastSyncTimestamp: Long = 0L,
     val lastSyncStatus: String = "",
-    val lastInventoryUploadHash: String = "",
     /** Days before expiry when an item starts showing "use soon". */
     val expiryLeadDays: Int = DEFAULT_EXPIRY_LEAD_DAYS
 ) {

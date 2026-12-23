@@ -16,19 +16,34 @@ import com.example.llmstock.data.recipe.StarterRecipes
 import com.example.llmstock.data.repository.StockRepository
 import com.example.llmstock.util.IsoDate
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+private val recipeSearchTerms: Map<String, List<String>> by lazy {
+    StarterRecipes.ALL.associate { recipe ->
+        val terms = (listOf(recipe.nameEn, recipe.namePt) +
+            recipe.ingredients.mapNotNull { IngredientCatalog.byId(it.ingredientId) }
+                .flatMap { listOf(it.nameEn, it.namePt) })
+            .map(IngredientCatalog::normalize)
+            .filter { it.isNotEmpty() }
+        recipe.id to terms
+    }
+}
 
 /** True when [query] is blank or appears in the recipe name (either language) or one of its ingredient names. */
 fun Recipe.matchesQuery(query: String): Boolean {
     val q = IngredientCatalog.normalize(query)
     if (q.isBlank()) return true
+    val cached = recipeSearchTerms[id]
+    if (cached != null) return cached.any { it.contains(q) }
     val names = listOf(nameEn, namePt) + ingredients.mapNotNull { IngredientCatalog.byId(it.ingredientId) }
         .flatMap { listOf(it.nameEn, it.namePt) }
     return names.any { IngredientCatalog.normalize(it).contains(q) }
@@ -50,7 +65,8 @@ data class CookUiState(
     /** Recipes hidden by an allergy or a diet, so the screen can say why the list is shorter. */
     val hiddenCount: Int = 0,
     val query: String = "",
-    val prefs: RecipePreferences = RecipePreferences()
+    val prefs: RecipePreferences = RecipePreferences(),
+    val isLoading: Boolean = false
 )
 
 @HiltViewModel
@@ -60,16 +76,20 @@ class CookViewModel @Inject constructor(
 ) : ViewModel() {
     private val query = MutableStateFlow("")
 
-    val uiState: StateFlow<CookUiState> = combine(
+    private val rankedAll = combine(
         repository.getAllItems(),
         settingsManager.recipePreferencesFlow,
-        settingsManager.expiryLeadDaysFlow,
-        query
-    ) { items, prefs, leadDays, q ->
-        val candidates = StarterRecipes.ALL.filter { it.matchesQuery(q) }
-        val ranked = RecipeMatcher.rank(candidates, items, IsoDate.today(), prefs, leadDays)
-        CookUiState(ranked, candidates.size - ranked.size, q, prefs)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CookUiState())
+        settingsManager.expiryLeadDaysFlow
+    ) { items, prefs, leadDays ->
+        RecipeMatcher.rank(StarterRecipes.ALL, items, IsoDate.today(), prefs, leadDays) to prefs
+    }.flowOn(Dispatchers.Default)
+
+    val uiState: StateFlow<CookUiState> = combine(rankedAll, query) { (ranked, prefs), q ->
+        val filtered = if (q.isBlank()) ranked else ranked.filter { it.recipe.matchesQuery(q) }
+        val candidateCount = if (q.isBlank()) StarterRecipes.ALL.size else StarterRecipes.ALL.count { it.matchesQuery(q) }
+        CookUiState(filtered, candidateCount - filtered.size, q, prefs, isLoading = false)
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CookUiState(isLoading = true))
 
     fun onQueryChange(value: String) {
         query.value = value

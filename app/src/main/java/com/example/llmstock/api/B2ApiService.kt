@@ -19,7 +19,8 @@ data class B2AuthorizeResponse(
 
 data class B2Allowed(
     @SerializedName("bucketId") val bucketId: String? = null,
-    @SerializedName("bucketName") val bucketName: String? = null
+    @SerializedName("bucketName") val bucketName: String? = null,
+    @SerializedName("capabilities") val capabilities: List<String>? = null
 )
 
 data class B2ListBucketsRequest(
@@ -39,12 +40,16 @@ data class B2Bucket(
 data class B2ListFilesRequest(
     @SerializedName("bucketId") val bucketId: String,
     @SerializedName("prefix") val prefix: String? = null,
-    @SerializedName("maxFileCount") val maxFileCount: Int = 1000
+    @SerializedName("maxFileCount") val maxFileCount: Int = 1000,
+    @SerializedName("startFileName") val startFileName: String? = null,
+    /** Only for listing versions. */
+    @SerializedName("startFileId") val startFileId: String? = null
 )
 
 data class B2ListFilesResponse(
     @SerializedName("files") val files: List<B2FileInfo> = emptyList(),
-    @SerializedName("nextFileName") val nextFileName: String? = null
+    @SerializedName("nextFileName") val nextFileName: String? = null,
+    @SerializedName("nextFileId") val nextFileId: String? = null
 )
 
 data class B2FileInfo(
@@ -52,7 +57,8 @@ data class B2FileInfo(
     @SerializedName("fileName") val fileName: String,
     @SerializedName("contentLength") val contentLength: Long = 0L,
     @SerializedName("contentSha1") val contentSha1: String? = null,
-    @SerializedName("uploadTimestamp") val uploadTimestamp: Long = 0L
+    @SerializedName("uploadTimestamp") val uploadTimestamp: Long = 0L,
+    @SerializedName("action") val action: String? = null
 )
 
 data class B2GetUploadUrlRequest(
@@ -69,10 +75,23 @@ data class B2UploadFileResponse(
     @SerializedName("fileId") val fileId: String,
     @SerializedName("fileName") val fileName: String,
     @SerializedName("contentLength") val contentLength: Long = 0L,
-    @SerializedName("contentSha1") val contentSha1: String = ""
+    @SerializedName("contentSha1") val contentSha1: String = "",
+    @SerializedName("uploadTimestamp") val uploadTimestamp: Long = 0L
+)
+
+data class B2DeleteFileRequest(
+    @SerializedName("fileName") val fileName: String,
+    @SerializedName("fileId") val fileId: String
 )
 
 interface B2ApiService {
+
+    @POST
+    suspend fun deleteFileVersion(
+        @Url url: String,
+        @Header("Authorization") authToken: String,
+        @Body request: B2DeleteFileRequest
+    ): ResponseBody
 
     @GET("https://api.backblazeb2.com/b2api/v2/b2_authorize_account")
     suspend fun authorizeAccount(

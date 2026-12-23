@@ -5,6 +5,18 @@ import com.example.llmstock.data.local.SubLocationEntity
 import java.util.UUID
 
 /**
+ * Built-in virtual location for items that do not have a valid main room set (empty location,
+ * deleted room, or legacy pre-v8 string such as "FRIDGE"). Never stored in the `locations` table
+ * or synced as a room; in B2 these items live in `locations/unassigned.json`.
+ */
+object DefaultLocations {
+    const val UNDETERMINED_ID = "UNDETERMINED"
+
+    fun isUndetermined(itemLocation: String, activeLocationIds: Set<String>): Boolean =
+        itemLocation.isBlank() || itemLocation !in activeLocationIds
+}
+
+/**
  * Locations and sub-locations are now user data, stored in the `locations` / `sub_locations` tables
  * (see [LocationEntity], [SubLocationEntity]). There is no hard-coded list: a fresh install starts
  * empty, and the user adds rooms in Settings or imports them from a text file.

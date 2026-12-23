@@ -39,26 +39,28 @@ data class RecipeMatch(
     /** Ingredient ids the user dislikes that the recipe uses. */
     val disliked: Set<String>
 ) {
-    private val required get() = ingredients.filter { !it.line.optional }
+    val requiredCount: Int = ingredients.count { !it.line.optional }
+    val availableRequiredCount: Int = ingredients.count { !it.line.optional && it.state == MatchState.AVAILABLE }
 
     /** Share of required ingredients covered: available 1, partial or uncertain 0.5, missing 0. Empty recipe = 1. */
-    val coverage: Double
-        get() {
-            val req = required
-            if (req.isEmpty()) return 1.0
-            return req.sumOf {
-                when (it.state) {
-                    MatchState.AVAILABLE -> 1.0
-                    MatchState.PARTIAL, MatchState.UNCERTAIN -> 0.5
-                    else -> 0.0
-                }
-            } / req.size
-        }
+    val coverage: Double = if (requiredCount == 0) {
+        1.0
+    } else {
+        ingredients.sumOf {
+            if (it.line.optional) 0.0
+            else when (it.state) {
+                MatchState.AVAILABLE -> 1.0
+                MatchState.PARTIAL, MatchState.UNCERTAIN -> 0.5
+                else -> 0.0
+            }
+        } / requiredCount
+    }
 
-    val missingCount: Int get() = required.count { it.state == MatchState.MISSING }
-    val urgentCount: Int get() = ingredients.count { it.urgent }
-    val allowed: Boolean get() = blockedBy.isEmpty() && breaksDiets.isEmpty()
-    val missingIngredientIds: List<String> get() = required.filter { it.state == MatchState.MISSING }.map { it.line.ingredientId }
+    val missingCount: Int = ingredients.count { !it.line.optional && it.state == MatchState.MISSING }
+    val urgentCount: Int = ingredients.count { it.urgent }
+    val allowed: Boolean = blockedBy.isEmpty() && breaksDiets.isEmpty()
+    val missingIngredientIds: List<String> =
+        ingredients.filter { !it.line.optional && it.state == MatchState.MISSING }.map { it.line.ingredientId }
 }
 
 /**
@@ -67,25 +69,51 @@ data class RecipeMatch(
  */
 object RecipeMatcher {
 
+    private data class IndexedStockItem(val item: Item, val status: ExpiryStatus)
+
+    private class StockIndex(stock: List<Item>, today: String, leadDays: Int) {
+        val byIngredientId: Map<String, List<IndexedStockItem>> = buildMap<String, MutableList<IndexedStockItem>> {
+            for (item in stock) {
+                if (item.quantity <= 0) continue
+                val ing = IngredientCatalog.bestMatch(item.name) ?: continue
+                getOrPut(ing.id) { mutableListOf() }.add(IndexedStockItem(item, item.expiryStatus(today, leadDays)))
+            }
+        }
+    }
+
     fun matchIngredient(line: RecipeIngredient, stock: List<Item>, today: String, leadDays: Int): IngredientMatch {
         val ingredient = IngredientCatalog.byId(line.ingredientId)
         val items = if (ingredient == null) emptyList()
         else stock.filter { it.quantity > 0 && IngredientCatalog.matches(ingredient, it.name) }
-        val statuses = items.map { it to it.expiryStatus(today, leadDays) }
-        val usable = statuses.filter { it.second.level != ExpiryLevel.EXPIRED }
-        val urgent = usable.any { it.second.level == ExpiryLevel.TODAY || it.second.level == ExpiryLevel.SOON }
+        val indexed = items.map { IndexedStockItem(it, it.expiryStatus(today, leadDays)) }
+        return buildIngredientMatch(line, ingredient, indexed)
+    }
+
+    private fun matchIngredient(line: RecipeIngredient, index: StockIndex): IngredientMatch {
+        val ingredient = IngredientCatalog.byId(line.ingredientId)
+        val indexed = if (ingredient == null) emptyList() else index.byIngredientId[ingredient.id].orEmpty()
+        return buildIngredientMatch(line, ingredient, indexed)
+    }
+
+    private fun buildIngredientMatch(
+        line: RecipeIngredient,
+        ingredient: Ingredient?,
+        indexed: List<IndexedStockItem>
+    ): IngredientMatch {
+        val usable = indexed.filter { it.status.level != ExpiryLevel.EXPIRED }
+        val urgent = usable.any { it.status.level == ExpiryLevel.TODAY || it.status.level == ExpiryLevel.SOON }
         val state = when {
             usable.isNotEmpty() -> {
                 val needed = line.normalized?.takeIf { line.unit == RecipeUnit.PIECE }?.value
-                val have = usable.sumOf { it.first.quantity }
+                val have = usable.sumOf { it.item.quantity }
                 if (needed != null && have < needed) MatchState.PARTIAL else MatchState.AVAILABLE
             }
-            items.isNotEmpty() -> MatchState.UNCERTAIN
+            indexed.isNotEmpty() -> MatchState.UNCERTAIN
             line.optional -> MatchState.OPTIONAL
             ingredient?.staple == true -> MatchState.UNCERTAIN
             else -> MatchState.MISSING
         }
-        return IngredientMatch(line, ingredient, state, items, urgent)
+        return IngredientMatch(line, ingredient, state, indexed.map { it.item }, urgent)
     }
 
     fun match(
@@ -94,8 +122,14 @@ object RecipeMatcher {
         today: String,
         prefs: RecipePreferences = RecipePreferences(),
         leadDays: Int = ExpiryStatus.DEFAULT_LEAD_DAYS
+    ): RecipeMatch = match(recipe, StockIndex(stock, today, leadDays), prefs)
+
+    private fun match(
+        recipe: Recipe,
+        index: StockIndex,
+        prefs: RecipePreferences
     ): RecipeMatch {
-        val lines = recipe.ingredients.map { matchIngredient(it, stock, today, leadDays) }
+        val lines = recipe.ingredients.map { matchIngredient(it, index) }
         // An unknown ingredient id has no allergen data; bundled recipes are safe only because
         // RecipeCatalogTests checks that every id exists.
         val known = lines.mapNotNull { it.ingredient }
@@ -119,8 +153,9 @@ object RecipeMatcher {
         today: String,
         prefs: RecipePreferences = RecipePreferences(),
         leadDays: Int = ExpiryStatus.DEFAULT_LEAD_DAYS
-    ): List<RecipeMatch> =
-        recipes.map { match(it, stock, today, prefs, leadDays) }
+    ): List<RecipeMatch> {
+        val index = StockIndex(stock, today, leadDays)
+        return recipes.map { match(it, index, prefs) }
             .filter { it.allowed }
             .sortedWith(
                 compareByDescending<RecipeMatch> { it.coverage }
@@ -131,4 +166,5 @@ object RecipeMatcher {
                     .thenBy { m -> prefs.servings?.let { kotlin.math.abs(m.recipe.servings - it) } ?: 0 }
                     .thenBy { it.recipe.id }
             )
+    }
 }

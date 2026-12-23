@@ -45,6 +45,8 @@ object Routes {
     const val OUT_OF_STOCK = "location/OUT_OF_STOCK"
     /** Reuses the list screen (search, filters, item buttons) with the "use soon" filter already on. */
     const val USE_SOON = "location/USE_SOON"
+    /** Virtual location for items without a valid room. Never stored in DB; uses UNDETERMINED sentinel id. */
+    const val UNDETERMINED = "location/UNDETERMINED"
     const val ITEM_NEW = "item/new?location={location}&barcode={barcode}"
     const val ITEM_EDIT = "item/{itemId}"
     const val SETTINGS = "settings"
@@ -159,6 +161,7 @@ private fun AppNavHost(navController: androidx.navigation.NavHostController) {
         composable(Routes.HOME) {
             HomeScreen(
                 onNavigateToLocation = { loc -> navController.navigate(Routes.location(loc)) },
+                onNavigateToUndetermined = { navController.navigate(Routes.UNDETERMINED) },
                 onNavigateToAddItem = { loc, barcode ->
                     navController.navigate(Routes.itemNew(loc, barcode))
                 },

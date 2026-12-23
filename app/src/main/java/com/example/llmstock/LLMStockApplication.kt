@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import androidx.work.WorkManager
+import com.example.llmstock.worker.AutoSync
 import com.example.llmstock.worker.SyncScheduler
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -18,6 +19,9 @@ class LLMStockApplication : Application(), Configuration.Provider {
     @Inject
     lateinit var syncScheduler: SyncScheduler
 
+    @Inject
+    lateinit var autoSync: AutoSync
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
@@ -28,6 +32,9 @@ class LLMStockApplication : Application(), Configuration.Provider {
         try {
             WorkManager.initialize(this, workManagerConfiguration)
             syncScheduler.schedulePeriodicSync()
+            autoSync.start()
+            // Fetch what other devices changed as soon as the app opens.
+            syncScheduler.triggerImmediateSync()
         } catch (e: Exception) {
             Log.e("LLMStockApp", "Failed to initialize or schedule WorkManager", e)
         }

@@ -49,6 +49,9 @@ import com.example.llmstock.ui.viewmodel.ItemEditUiState
 import com.example.llmstock.ui.viewmodel.ItemEditViewModel
 import com.example.llmstock.ui.viewmodel.untrackedQuantity
 import com.example.llmstock.util.ImageStorageUtil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -76,12 +79,17 @@ fun ItemEditScreen(
         if (uiState.isDeleted) onNavigateBack()
     }
 
+    val scope = rememberCoroutineScope()
+
     val takePictureLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
         if (success) {
             pendingCameraFile?.let { file ->
-                if (file.exists()) viewModel.onImageSelected(file.absolutePath)
+                if (file.exists()) scope.launch {
+                    withContext(Dispatchers.IO) { ImageStorageUtil.compressInPlace(context, file) }
+                    viewModel.onImageSelected(file.absolutePath)
+                }
             }
         }
     }
@@ -100,7 +108,10 @@ fun ItemEditScreen(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
         if (uri != null) {
-            ImageStorageUtil.copyUriToInternalStorage(context, uri)?.let(viewModel::onImageSelected)
+            scope.launch {
+                withContext(Dispatchers.IO) { ImageStorageUtil.copyUriToInternalStorage(context, uri) }
+                    ?.let(viewModel::onImageSelected)
+            }
         }
     }
 
@@ -303,6 +314,12 @@ private fun ItemEditForm(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                // "Undetermined" chip — selecting it clears the room.
+                FilterChip(
+                    selected = uiState.location == null,
+                    onClick = { viewModel.onLocationChange(null) },
+                    label = { Text(stringResource(R.string.location_undetermined)) }
+                )
                 uiState.availableLocations.forEach { loc ->
                     FilterChip(
                         selected = uiState.location?.id == loc.id,
@@ -311,7 +328,14 @@ private fun ItemEditForm(
                     )
                 }
             }
-
+            if (uiState.location == null) {
+                Text(
+                    text = stringResource(R.string.location_undetermined_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
             SubLocationPicker(
                 location = uiState.location,
                 subLocations = uiState.availableSubLocations,

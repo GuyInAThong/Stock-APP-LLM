@@ -50,10 +50,10 @@ interface LocationDao {
     suspend fun deleteSubLocation(id: String, now: Long = System.currentTimeMillis())
 
     /** Clears an item's spot when that spot is deleted, so no item points at a missing row. */
-    @Query("UPDATE items SET subLocation = NULL, lastUpdated = :now WHERE subLocation = :subLocationId")
+    @Query("UPDATE items SET subLocation = NULL, lastUpdated = :now WHERE subLocation = :subLocationId AND deleted = 0")
     suspend fun clearSubLocationOnItems(subLocationId: String, now: Long = System.currentTimeMillis())
 
     /** Unassigns items from a deleted room (and its spots). Items are kept, never deleted. */
-    @Query("UPDATE items SET location = '', subLocation = NULL, lastUpdated = :now WHERE location = :locationId")
+    @Query("UPDATE items SET location = '', subLocation = NULL, lastUpdated = :now WHERE location = :locationId AND deleted = 0")
     suspend fun clearLocationOnItems(locationId: String, now: Long = System.currentTimeMillis())
 }

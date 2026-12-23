@@ -44,9 +44,13 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.example.llmstock.util.TextRecognitionUtil
 import java.util.concurrent.Executors
 
 enum class ScanMode { ADD, REMOVE }
+enum class FrameMode { BARCODE, EXPIRY_OCR }
 
 private const val SCAN_COOLDOWN_MS = 2000L
 
@@ -76,6 +80,8 @@ fun BarcodeScannerScreen(
     var lastExpiryDate by remember { mutableStateOf<String?>(null) }
     var recognizedDate by remember { mutableStateOf<String?>(null) }
     var recognizedFreshnessDays by remember { mutableStateOf<Int?>(null) }
+    var frameMode by remember { mutableStateOf(FrameMode.BARCODE) }
+    var ocrResult by remember { mutableStateOf<String?>(null) }  // date found in expiry-OCR mode
     val scope = rememberCoroutineScope()
     val addedFormat = stringResource(R.string.scan_added_stock)
     val removedFormat = stringResource(R.string.scan_removed_stock)
@@ -144,26 +150,61 @@ fun BarcodeScannerScreen(
         }
     ) { innerPadding ->
         pendingAdd?.let { item ->
-            AddUnitDateDialog(
-                item = item,
-                lastExpiryDate = lastExpiryDate,
-                recognizedDate = recognizedDate,
-                recognizedFreshnessDays = recognizedFreshnessDays,
-                onDateChosen = { date ->
-                    pendingAdd = null
-                    lastExpiryDate = date
-                    recognizedDate = null
-                    recognizedFreshnessDays = null
-                    scope.launch { item.barcode?.let { finishScan(stockScanViewModel.addUnit(it, date)) } }
-                },
-                onEstimated = {
-                    pendingAdd = null
-                    recognizedDate = null
-                    recognizedFreshnessDays = null
-                    scope.launch { item.barcode?.let { finishScan(stockScanViewModel.addEstimatedUnit(it)) } }
-                },
-                onCancel = ::cancelPending
-            )
+            if (frameMode == FrameMode.EXPIRY_OCR) {
+                // Show camera with OCR mode active; overlay a prompt and a "back to manual" button.
+                Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                    if (hasCameraPermission) {
+                        CameraTextPreview(
+                            onTextDetected = { date ->
+                                ocrResult = date
+                                recognizedDate = date
+                                frameMode = FrameMode.BARCODE  // return to dialog
+                            },
+                            onRescanReady = { resumeScanning = it }
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Surface(color = Color.Black.copy(alpha = 0.75f), shape = RoundedCornerShape(20.dp)) {
+                            Text(
+                                text = stringResource(R.string.scan_expiry_prompt, item.name),
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = { frameMode = FrameMode.BARCODE }) {
+                            Text(stringResource(R.string.scan_expiry_manual_backup))
+                        }
+                    }
+                }
+            } else {
+                AddUnitDateDialog(
+                    item = item,
+                    lastExpiryDate = lastExpiryDate,
+                    recognizedDate = recognizedDate,
+                    recognizedFreshnessDays = recognizedFreshnessDays,
+                    onDateChosen = { date ->
+                        pendingAdd = null
+                        lastExpiryDate = date
+                        recognizedDate = null
+                        recognizedFreshnessDays = null
+                        ocrResult = null
+                        scope.launch { item.barcode?.let { finishScan(stockScanViewModel.addUnit(it, date)) } }
+                    },
+                    onEstimated = {
+                        pendingAdd = null
+                        recognizedDate = null
+                        recognizedFreshnessDays = null
+                        ocrResult = null
+                        scope.launch { item.barcode?.let { finishScan(stockScanViewModel.addEstimatedUnit(it)) } }
+                    },
+                    onScanExpiry = { frameMode = FrameMode.EXPIRY_OCR },
+                    onCancel = ::cancelPending
+                )
+            }
         }
         pendingRemove?.let { item ->
             PickBatchDialog(
@@ -253,6 +294,61 @@ fun BarcodeScannerScreen(
             }
         }
     }
+}
+
+/** Camera preview that feeds frames to ML Kit Text Recognition and calls [onTextDetected] on the first date found. */
+@androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
+@Composable
+private fun CameraTextPreview(
+    onTextDetected: (String) -> Unit,
+    onRescanReady: ((() -> Unit) -> Unit) = {}
+) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
+    val textRecognizer = remember { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+    var detected by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { onRescanReady { detected = false } }
+    DisposableEffect(Unit) {
+        onDispose { cameraExecutor.shutdown(); textRecognizer.close() }
+    }
+    AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { ctx ->
+            val previewView = PreviewView(ctx)
+            val future = ProcessCameraProvider.getInstance(ctx)
+            future.addListener({
+                val provider = future.get()
+                val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+                val analysis = ImageAnalysis.Builder()
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
+                    .also { ia ->
+                        ia.setAnalyzer(cameraExecutor) { proxy ->
+                            val mediaImage = proxy.image
+                            if (mediaImage != null && !detected) {
+                                val image = InputImage.fromMediaImage(mediaImage, proxy.imageInfo.rotationDegrees)
+                                textRecognizer.process(image)
+                                    .addOnSuccessListener { visionText ->
+                                        if (!detected) {
+                                            val date = TextRecognitionUtil.parseExpiryDate(visionText.text)
+                                            if (date != null) { detected = true; onTextDetected(date) }
+                                        }
+                                    }
+                                    .addOnCompleteListener { proxy.close() }
+                            } else {
+                                proxy.close()
+                            }
+                        }
+                    }
+                try {
+                    provider.unbindAll()
+                    provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                } catch (e: Exception) {
+                    android.util.Log.e("OCRCamera", "bind failed", e)
+                }
+            }, ContextCompat.getMainExecutor(ctx))
+            previewView
+        }
+    )
 }
 
 @androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)

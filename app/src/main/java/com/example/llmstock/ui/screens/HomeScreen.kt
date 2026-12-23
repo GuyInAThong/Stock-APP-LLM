@@ -64,6 +64,7 @@ import com.example.llmstock.data.model.Item
 import com.example.llmstock.ui.components.EnlargedImageDialog
 import com.example.llmstock.ui.components.ItemLocationDialog
 import com.example.llmstock.ui.components.StockItemCard
+import com.example.llmstock.data.model.DefaultLocations
 import com.example.llmstock.ui.viewmodel.HomeViewModel
 import com.example.llmstock.ui.viewmodel.LocationSummary
 
@@ -71,6 +72,7 @@ import com.example.llmstock.ui.viewmodel.LocationSummary
 @Composable
 fun HomeScreen(
     onNavigateToLocation: (LocationEntity) -> Unit,
+    onNavigateToUndetermined: () -> Unit,
     onNavigateToAddItem: (LocationEntity?, String?) -> Unit,
     onNavigateToEditItem: (String) -> Unit,
     onNavigateToSettings: () -> Unit,
@@ -138,6 +140,7 @@ fun HomeScreen(
             uiState = uiState,
             onSearchQueryChange = viewModel::onSearchQueryChange,
             onNavigateToLocation = onNavigateToLocation,
+            onNavigateToUndetermined = onNavigateToUndetermined,
             onNavigateToEditItem = onNavigateToEditItem,
             onNavigateToUseSoon = onNavigateToUseSoon,
             modifier = Modifier.padding(innerPadding)
@@ -150,6 +153,7 @@ private fun HomeContent(
     uiState: com.example.llmstock.ui.viewmodel.HomeUiState,
     onSearchQueryChange: (String) -> Unit,
     onNavigateToLocation: (LocationEntity) -> Unit,
+    onNavigateToUndetermined: () -> Unit,
     onNavigateToEditItem: (String) -> Unit,
     onNavigateToUseSoon: () -> Unit,
     modifier: Modifier = Modifier
@@ -239,6 +243,11 @@ private fun HomeContent(
             items(uiState.locationSummaries, key = { it.location.id }) { summary ->
                 LocationCard(summary = summary, onClick = { onNavigateToLocation(summary.location) })
             }
+            if (uiState.undeterminedItems.isNotEmpty()) {
+                item(key = "undetermined_card") {
+                    UndeterminedCard(count = uiState.undeterminedItems.size, onClick = onNavigateToUndetermined)
+                }
+            }
         }
     }
 }
@@ -288,6 +297,50 @@ private fun UseSoonCard(count: Int, soonestName: String, onClick: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Icon(Icons.Default.ChevronRight, contentDescription = null)
+        }
+    }
+}
+
+@Composable
+private fun UndeterminedCard(count: Int, onClick: () -> Unit) {
+    val icon: ImageVector = Icons.Default.Inventory2
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            modifier = Modifier.padding(20.dp).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondary)
+                    }
+                }
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Text(
+                        text = stringResource(R.string.location_undetermined),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        pluralStringResource(R.plurals.items_count, count, count),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

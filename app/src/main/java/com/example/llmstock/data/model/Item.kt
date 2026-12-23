@@ -1,5 +1,6 @@
 package com.example.llmstock.data.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.example.llmstock.data.local.StoreListConverter
@@ -29,7 +30,11 @@ data class Item(
     /** "Good for N days after opening/buying" for products without a printed date; null = use the category default. */
     val freshDays: Int? = null,
     /** How many days before expiry this item starts warning; null = use the global `expiryLeadDays`. */
-    val warnDays: Int? = null
+    val warnDays: Int? = null,
+    /** Deleted items stay as rows so the deletion reaches other devices. */
+    @ColumnInfo(defaultValue = "0") val deleted: Boolean = false,
+    /** Name of the picture in the bucket; null = not uploaded yet, or no picture. */
+    val imageKey: String? = null
 ) {
     val isOutOfStock: Boolean
         get() = quantity <= minQuantity

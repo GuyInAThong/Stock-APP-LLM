@@ -118,7 +118,7 @@
     <string name="syncing">A sincronizar…</string>
     <string name="last_sync">Última sincronização</string>
     <string name="never_synced">Nunca</string>
-    <string name="auto_sync_info">A sincronização automática decorre a cada 30 minutos quando ligado.</string>
+    <string name="auto_sync_info">Quando ligado, sincroniza ao abrir a aplicação, após alterações e a cada 30 minutos.</string>
     <string name="back">Voltar</string>
     <string name="cook">Cozinhar</string>
     <string name="cook_search_placeholder">Nome ou ingrediente</string>
@@ -243,9 +243,18 @@
     <string name="unit_pinch">pitada</string>
     <string name="unit_to_taste">q.b.</string>
     <string name="scan_recognize_text">Ler texto</string>
+    <string name="scan_expiry_date">Ler data de validade</string>
+    <string name="scan_expiry_again">Ler validade novamente</string>
+    <string name="scan_expiry_prompt">Aponte a câmara para a validade de %1$s</string>
+    <string name="scan_expiry_manual_backup">Introduzir manualmente</string>
     <string name="scan_recognized_date">Data: %1$s</string>
     <string name="scan_recognized_freshness">Dura %1$d dias</string>
+    <string name="scan_use_recognized_freshness">Usar: Dura %1$d dias</string>
     <string name="scan_no_text_found">Nenhuma data ou frescura encontrada</string>
+    <string name="scan_batch_matched">Lido %1$s · restam %2$d</string>
+    <string name="scan_batch_no_match">Lido %1$s — nenhum lote corresponde. Escolha manualmente ou leia de novo.</string>
+    <string name="location_undetermined">Indeterminado</string>
+    <string name="location_undetermined_hint">Nenhuma divisão selecionada — o item aparecerá em Indeterminado.</string>
     <string name="locations_title">Localizações</string>
     <string name="locations_settings_hint">Adicione, renomeie ou remova divisões e locais, ou importe-os a partir de um ficheiro de texto.</string>
     <string name="locations_empty_hint">Ainda sem divisões. Adicione uma com o botão +, ou importe a partir de um ficheiro de texto nas Definições.</string>
@@ -262,6 +271,9 @@
     <string name="credentials_imported">Credenciais importadas</string>
     <string name="import_credentials_incomplete">A importação falhou: são necessários o ID da chave, a chave de aplicação e o ID do bucket</string>
     <string name="sync_done">Itens sincronizados: %1$d</string>
+    <string name="sync_done_check_clock">Itens sincronizados: %1$d. Verifique o relógio deste dispositivo.</string>
+    <string name="sync_busy">Outro dispositivo está a sincronizar. Tente novamente em breve.</string>
+    <string name="sync_update_required">Atualize a aplicação: os dados na nuvem são de uma versão mais recente.</string>
     <string name="sync_missing_credentials">Introduza as credenciais Backblaze B2 nas Definições</string>
     <string name="sync_failed">A sincronização falhou: %1$s</string>
     <string name="rename">Mudar o nome</string>

@@ -8,19 +8,19 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ItemDao {
-    @Query("SELECT * FROM items ORDER BY name ASC")
+    @Query("SELECT * FROM items WHERE deleted = 0 ORDER BY name ASC")
     fun getAllItems(): Flow<List<Item>>
 
     @Query("SELECT * FROM items")
     suspend fun getAllItemsSync(): List<Item>
 
-    @Query("SELECT * FROM items WHERE id = :id")
+    @Query("SELECT * FROM items WHERE id = :id AND deleted = 0")
     suspend fun getItemById(id: String): Item?
 
-    @Query("SELECT * FROM items WHERE barcode = :barcode LIMIT 1")
+    @Query("SELECT * FROM items WHERE barcode = :barcode AND deleted = 0 LIMIT 1")
     suspend fun getItemByBarcode(barcode: String): Item?
 
-    @Query("SELECT * FROM items WHERE location = :location ORDER BY name ASC")
+    @Query("SELECT * FROM items WHERE location = :location AND deleted = 0 ORDER BY name ASC")
     fun getItemsByLocation(location: String): Flow<List<Item>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -32,18 +32,30 @@ interface ItemDao {
     @Update
     suspend fun updateItem(item: Item)
 
-    @Query("DELETE FROM items WHERE id = :id")
-    suspend fun deleteItemById(id: String)
+    /** Soft delete: the row stays so the deletion can be synced. */
+    @Query("UPDATE items SET deleted = 1, lastUpdated = :now WHERE id = :id")
+    suspend fun deleteItemById(id: String, now: Long = System.currentTimeMillis())
 
-    @Query("SELECT * FROM items WHERE quantity <= minQuantity ORDER BY name ASC")
+    @Query("DELETE FROM items WHERE id IN (:ids)")
+    suspend fun purgeItems(ids: List<String>)
+
+    /** Picture bookkeeping only, so lastUpdated stays. No-op if the picture changed meanwhile. */
+    @Query("UPDATE items SET imageKey = :key WHERE id = :id AND imageUrl IS :imageUrl")
+    suspend fun setImageKey(id: String, imageUrl: String?, key: String)
+
+    @Query("UPDATE items SET imageUrl = :path WHERE id = :id AND imageKey = :key")
+    suspend fun setImagePath(id: String, key: String, path: String)
+
+    @Query("SELECT * FROM items WHERE quantity <= minQuantity AND deleted = 0 ORDER BY name ASC")
     fun getOutOfStockItems(): Flow<List<Item>>
 }
 
-@Database(entities = [Item::class, LocationEntity::class, SubLocationEntity::class], version = 9, exportSchema = true)
+@Database(entities = [Item::class, LocationEntity::class, SubLocationEntity::class, SyncBaseline::class], version = 10, exportSchema = true)
 @TypeConverters(StoreListConverter::class, BatchListConverter::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun itemDao(): ItemDao
     abstract fun locationDao(): LocationDao
+    abstract fun syncBaselineDao(): SyncBaselineDao
 
     companion object {
         @Volatile
@@ -127,6 +139,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Soft-deleted items, cloud picture names and the last-synced copy of each item. Also drops the two
+         * indexes from 6->7, which the entity never declared.
+         */
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE items ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE items ADD COLUMN imageKey TEXT")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sync_baseline` (`itemId` TEXT NOT NULL, `json` TEXT, " +
+                        "`pendingJson` TEXT, PRIMARY KEY(`itemId`))"
+                )
+                db.execSQL("DROP INDEX IF EXISTS idx_items_freshDays")
+                db.execSQL("DROP INDEX IF EXISTS idx_items_warnDays")
+            }
+        }
+
         fun getDatabase(context: android.content.Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 Room.databaseBuilder(
@@ -136,7 +165,7 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                     .addMigrations(
                         MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
-                        MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9
+                        MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10
                     )
                     .build().also { INSTANCE = it }
             }

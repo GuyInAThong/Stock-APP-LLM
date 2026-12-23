@@ -26,6 +26,7 @@ import com.example.llmstock.util.IsoDate
 /**
  * Asks for the expiry date of one added unit of [item]. Offers [lastExpiryDate] as a one-tap shortcut so
  * bulk scanning stays fast, otherwise opens the date picker. Shows OCR-recognized date and freshness if present.
+ * [onScanExpiry] is called when the user wants to scan the expiry date with the camera.
  * [recognizedFreshnessDays] is used to auto-populate the estimated-date button if no printed date.
  */
 @Composable
@@ -36,6 +37,7 @@ fun AddUnitDateDialog(
     recognizedFreshnessDays: Int? = null,
     onDateChosen: (String) -> Unit,
     onEstimated: () -> Unit,
+    onScanExpiry: (() -> Unit)? = null,
     onCancel: () -> Unit
 ) {
     val estimatedDays = recognizedFreshnessDays ?: item.effectiveFreshDays
@@ -66,6 +68,11 @@ fun AddUnitDateDialog(
                 if (estimatedDays != null) {
                     OutlinedButton(onClick = onEstimated, modifier = Modifier.fillMaxWidth()) {
                         Text(pluralStringResource(R.plurals.use_estimated_date, estimatedDays, estimatedDays))
+                    }
+                }
+                if (onScanExpiry != null) {
+                    OutlinedButton(onClick = onScanExpiry, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(if (recognizedDate != null) R.string.scan_expiry_again else R.string.scan_expiry_date))
                     }
                 }
             }

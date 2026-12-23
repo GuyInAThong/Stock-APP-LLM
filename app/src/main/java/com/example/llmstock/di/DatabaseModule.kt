@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.llmstock.data.local.AppDatabase
 import com.example.llmstock.data.local.ItemDao
 import com.example.llmstock.data.local.LocationDao
+import com.example.llmstock.data.local.SyncBaselineDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -31,5 +32,11 @@ object DatabaseModule {
     @Singleton
     fun provideLocationDao(database: AppDatabase): LocationDao {
         return database.locationDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideSyncBaselineDao(database: AppDatabase): SyncBaselineDao {
+        return database.syncBaselineDao()
     }
 }

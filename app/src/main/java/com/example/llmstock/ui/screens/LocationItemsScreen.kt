@@ -25,6 +25,7 @@ import com.example.llmstock.data.model.Category
 import com.example.llmstock.data.model.Item
 import com.example.llmstock.data.model.ExpiryLevel
 import com.example.llmstock.data.model.expiryStatus
+import com.example.llmstock.data.model.DefaultLocations
 import com.example.llmstock.ui.components.EnlargedImageDialog
 import com.example.llmstock.ui.components.ItemLocationDialog
 import com.example.llmstock.ui.components.StockItemCard
@@ -48,6 +49,7 @@ fun LocationItemsScreen(
     val title = when {
         uiState.isShoppingListMode -> stringResource(R.string.shopping_list)
         uiState.isUseSoonMode -> stringResource(R.string.use_soon)
+        uiState.isUndeterminedMode -> stringResource(R.string.location_undetermined)
         uiState.selectedCategory != null -> uiState.selectedCategory!!.localizedName(java.util.Locale.getDefault().language)
         uiState.location != null -> uiState.location!!.name
         else -> stringResource(R.string.items)

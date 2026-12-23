@@ -50,9 +50,9 @@ A smart home inventory management app for Android with **OCR-based expiry date a
 
 ### ☁️ B2 Cloud Sync
 - **Backblaze B2** native API (OAuth or app key)
-- **Auto-sync**: Every 30 minutes in background (WorkManager)
-- **Conflict Resolution**: Last-write-wins by `lastUpdated`, blank fields never overwrite set ones
-- **Image Sync**: Upload item photos to B2, download on demand
+- **Auto-sync**: On app open, about 30 s after edits, and every 30 minutes (WorkManager)
+- **Layout**: One JSON database per room plus `changelog.json`; a `sync.lock` file keeps devices from syncing at the same time. Stock changes from two devices are added, other fields are last-write-wins, deletions sync
+- **Image Sync**: Photos stored as JPEG (max 1024 px)
 - **Deduplication**: SHA-1 content matching prevents duplicates
 
 ### 🌐 Multi-Language
@@ -74,7 +74,7 @@ A smart home inventory management app for Android with **OCR-based expiry date a
 - **Coil** 2.7.0 (image loading)
 
 ### Database & State
-- **Room** 2.7.1 (local SQLite, schema v9)
+- **Room** 2.7.1 (local SQLite, schema v10)
 - **DataStore** 1.1.4 (settings, app preferences)
 - **Hilt** 2.61 (DI + KSP annotation processing)
 
@@ -138,8 +138,8 @@ A smart home inventory management app for Android with **OCR-based expiry date a
 ### Sync to Cloud
 1. **Settings** → **Backblaze B2 Cloud Sync**
 2. Enter: App Key ID, App Key, Bucket ID
-3. **Sync Now** (manual) or wait 30 min (auto)
-4. Items, images, settings sync to B2
+3. **Sync Now** (manual) or let it run automatically. The key needs `listFiles`, `readFiles`, `writeFiles` and `deleteFiles`
+4. Items, rooms and images sync to B2. Update all devices together: older app versions use the old files
 
 ---
 

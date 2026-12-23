@@ -5,11 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.example.llmstock.data.SettingsManager
 import com.example.llmstock.data.local.LocationEntity
 import com.example.llmstock.data.model.Category
+import com.example.llmstock.data.model.DefaultLocations
 import com.example.llmstock.data.model.ExpiryStatus
 import com.example.llmstock.data.model.Item
 import com.example.llmstock.data.repository.LocationRepository
 import com.example.llmstock.data.repository.StockRepository
-import com.example.llmstock.data.sync.SyncResult
 import com.example.llmstock.R
 import com.example.llmstock.util.IsoDate
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -31,6 +31,8 @@ data class HomeUiState(
     val locationSummaries: List<LocationSummary> = emptyList(),
     /** All user-defined rooms, so cards can resolve an item's location id to its display name. */
     val allLocations: List<LocationEntity> = emptyList(),
+    /** Items with no matching room; shown as the synthetic "Undetermined" card when non-empty. */
+    val undeterminedItems: List<Item> = emptyList(),
     val outOfStockCount: Int = 0,
     val totalItemsCount: Int = 0,
     val searchQuery: String = "",
@@ -65,6 +67,7 @@ class HomeViewModel @Inject constructor(
         }
     ) { items, locations, query, syncTriple ->
         val (isSyncing, syncMessage, settings) = syncTriple
+        val activeIds = locations.map { it.id }.toSet()
         val summaries = locations.map { loc ->
             val locItems = items.filter { it.location == loc.id }
             LocationSummary(
@@ -73,6 +76,7 @@ class HomeViewModel @Inject constructor(
                 outOfStockCount = locItems.count { it.isOutOfStock }
             )
         }
+        val undetermined = items.filter { DefaultLocations.isUndetermined(it.location, activeIds) }
         val trimmed = query.trim()
         val filtered = if (trimmed.isBlank()) {
             emptyList()
@@ -88,6 +92,7 @@ class HomeViewModel @Inject constructor(
         HomeUiState(
             locationSummaries = summaries,
             allLocations = locations,
+            undeterminedItems = undetermined,
             outOfStockCount = items.count { it.isOutOfStock },
             totalItemsCount = items.size,
             searchQuery = query,
@@ -116,11 +121,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             _isSyncing.value = true
             _syncMessage.value = null
-            _syncMessage.value = when (val result = repository.syncWithBackblaze()) {
-                is SyncResult.Success -> UiMessage(R.string.sync_done, listOf(result.syncedCount))
-                SyncResult.MissingCredentials -> UiMessage(R.string.sync_missing_credentials)
-                is SyncResult.Error -> UiMessage(R.string.sync_failed, listOf(result.message))
-            }
+            _syncMessage.value = repository.syncWithBackblaze().toUiMessage()
             _isSyncing.value = false
         }
     }

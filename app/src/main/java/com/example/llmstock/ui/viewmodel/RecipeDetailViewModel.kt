@@ -12,11 +12,13 @@ import com.example.llmstock.data.recipe.plannedShoppingItems
 import com.example.llmstock.data.repository.StockRepository
 import com.example.llmstock.util.IsoDate
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -55,7 +57,8 @@ class RecipeDetailViewModel @Inject constructor(
             addedToShopping = added,
             removedUnits = removed
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecipeDetailUiState())
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecipeDetailUiState())
 
     fun addMissingToShoppingList(language: String) {
         val match = uiState.value.match ?: return

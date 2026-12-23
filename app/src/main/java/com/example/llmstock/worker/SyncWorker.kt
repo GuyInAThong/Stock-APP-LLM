@@ -20,7 +20,10 @@ class SyncWorker @AssistedInject constructor(
         return when (b2SyncManager.sync()) {
             is SyncResult.Success -> Result.success()
             SyncResult.MissingCredentials -> Result.success()
-            is SyncResult.Error -> Result.retry()
+            // Give up eventually: syncs queued behind this one must not wait forever.
+            SyncResult.Busy, is SyncResult.Error -> if (runAttemptCount < 5) Result.retry() else Result.failure()
+            // Retrying cannot help until the app is updated.
+            SyncResult.UpdateRequired -> Result.success()
         }
     }
 }

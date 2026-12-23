@@ -118,7 +118,7 @@
     <string name="syncing">Syncing…</string>
     <string name="last_sync">Last sync</string>
     <string name="never_synced">Never</string>
-    <string name="auto_sync_info">Automatic background sync runs every 30 minutes when connected.</string>
+    <string name="auto_sync_info">When connected, sync runs on app open, after changes and every 30 minutes.</string>
     <string name="back">Back</string>
     <string name="cook">Cook</string>
     <string name="cook_search_placeholder">Name or ingredient</string>
@@ -243,9 +243,18 @@
     <string name="unit_pinch">pinch</string>
     <string name="unit_to_taste">to taste</string>
     <string name="scan_recognize_text">Scan text</string>
+    <string name="scan_expiry_date">Scan expiry date</string>
+    <string name="scan_expiry_again">Scan expiry date again</string>
+    <string name="scan_expiry_prompt">Point camera at expiry date for %1$s</string>
+    <string name="scan_expiry_manual_backup">Enter manually</string>
     <string name="scan_recognized_date">Date: %1$s</string>
     <string name="scan_recognized_freshness">Good for %1$d days</string>
+    <string name="scan_use_recognized_freshness">Use: Good for %1$d days</string>
     <string name="scan_no_text_found">No date or freshness found</string>
+    <string name="scan_batch_matched">Scanned %1$s · %2$d left</string>
+    <string name="scan_batch_no_match">Scanned %1$s — no matching batch. Pick manually or scan again.</string>
+    <string name="location_undetermined">Undetermined</string>
+    <string name="location_undetermined_hint">No room selected — item will appear under Undetermined.</string>
     <string name="locations_title">Locations</string>
     <string name="locations_settings_hint">Add, rename, or remove rooms and spots, or import them from a text file.</string>
     <string name="locations_empty_hint">No rooms yet. Add one with the + button, or import from a text file in Settings.</string>
@@ -262,6 +271,9 @@
     <string name="credentials_imported">Credentials imported</string>
     <string name="import_credentials_incomplete">Import failed: need Key ID, Application Key, and Bucket ID</string>
     <string name="sync_done">Synced %1$d items</string>
+    <string name="sync_done_check_clock">Synced %1$d items. Check this device\'s clock.</string>
+    <string name="sync_busy">Another device is syncing. Try again shortly.</string>
+    <string name="sync_update_required">Update the app: the cloud data is from a newer version.</string>
     <string name="sync_missing_credentials">Enter the Backblaze B2 credentials in Settings</string>
     <string name="sync_failed">Sync failed: %1$s</string>
     <string name="rename">Rename</string>

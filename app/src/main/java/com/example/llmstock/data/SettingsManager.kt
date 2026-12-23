@@ -11,7 +11,9 @@ import com.example.llmstock.data.recipe.Allergen
 import com.example.llmstock.data.recipe.Diet
 import com.example.llmstock.data.recipe.RecipePreferences
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.util.UUID
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
 
@@ -24,7 +26,10 @@ class SettingsManager(private val context: Context) {
         val B2_BUCKET_ID = stringPreferencesKey("b2_bucket_id")
         val LAST_SYNC_TIMESTAMP = longPreferencesKey("last_sync_timestamp")
         val LAST_SYNC_STATUS = stringPreferencesKey("last_sync_status")
-        val LAST_INVENTORY_UPLOAD_HASH = stringPreferencesKey("last_inventory_upload_hash")
+        val DEVICE_ID = stringPreferencesKey("sync_device_id")
+        val SYNC_BUCKET_ID = stringPreferencesKey("sync_bucket_id")
+        val SYNC_PENDING_REVISION = stringPreferencesKey("sync_pending_revision")
+        val SYNC_LAST_SUCCESS = longPreferencesKey("sync_last_success")
         val EXPIRY_LEAD_DAYS = intPreferencesKey("expiry_lead_days")
         val RECIPE_DIETS = stringSetPreferencesKey("recipe_diets")
         val RECIPE_ALLERGIES = stringSetPreferencesKey("recipe_allergies")
@@ -56,7 +61,6 @@ class SettingsManager(private val context: Context) {
             b2BucketId = preferences[B2_BUCKET_ID] ?: "",
             lastSyncTimestamp = preferences[LAST_SYNC_TIMESTAMP] ?: 0L,
             lastSyncStatus = preferences[LAST_SYNC_STATUS] ?: "",
-            lastInventoryUploadHash = preferences[LAST_INVENTORY_UPLOAD_HASH] ?: "",
             expiryLeadDays = (preferences[EXPIRY_LEAD_DAYS] ?: AppSettings.DEFAULT_EXPIRY_LEAD_DAYS)
                 .coerceIn(0, AppSettings.MAX_EXPIRY_LEAD_DAYS)
         )
@@ -97,10 +101,30 @@ class SettingsManager(private val context: Context) {
         }
     }
 
-    suspend fun updateLastInventoryUploadHash(hash: String) {
-        context.dataStore.edit { preferences ->
-            preferences[LAST_INVENTORY_UPLOAD_HASH] = hash
+    /** Random id that names this install in the lock and the changelog. */
+    suspend fun deviceId(): String = context.dataStore.edit { p ->
+        if (p[DEVICE_ID] == null) p[DEVICE_ID] = UUID.randomUUID().toString()
+    }[DEVICE_ID].orEmpty()
+
+    suspend fun syncState(): SyncState = context.dataStore.data.first().let { p ->
+        SyncState(p[SYNC_BUCKET_ID].orEmpty(), p[SYNC_PENDING_REVISION].orEmpty(), p[SYNC_LAST_SUCCESS] ?: 0L)
+    }
+
+    suspend fun updatePendingRevision(id: String) {
+        context.dataStore.edit { it[SYNC_PENDING_REVISION] = id }
+    }
+
+    suspend fun updateLastSuccess(time: Long) {
+        context.dataStore.edit { it[SYNC_LAST_SUCCESS] = time }
+    }
+
+    suspend fun resetSyncState(bucketId: String) {
+        context.dataStore.edit {
+            it[SYNC_BUCKET_ID] = bucketId
+            it.remove(SYNC_PENDING_REVISION)
+            it.remove(SYNC_LAST_SUCCESS)
         }
     }
 }
 
+data class SyncState(val bucketId: String, val pendingRevision: String, val lastSuccess: Long)

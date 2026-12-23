@@ -88,7 +88,10 @@ class StockRepository @Inject constructor(
     }
 
     suspend fun updateItem(item: Item) {
-        itemDao.updateItem(item.copy(lastUpdated = System.currentTimeMillis()).reconciled())
+        // The edit screen builds a fresh Item: keep the cloud picture name unless the picture changed.
+        val existing = itemDao.getItemById(item.id)
+        val imageKey = existing?.takeIf { it.imageUrl == item.imageUrl }?.imageKey
+        itemDao.updateItem(item.copy(imageKey = imageKey, warnDays = item.warnDays ?: existing?.warnDays, lastUpdated = System.currentTimeMillis()).reconciled())
     }
 
     /** Removes one unit from an item with a single source (see [Item.needsBatchChoice]). Null if the item is gone. */

@@ -91,7 +91,7 @@ fun CookScreen(
                     )
                 }
             }
-            if (state.matches.isEmpty()) {
+            if (state.matches.isEmpty() && !state.isLoading) {
                 item(key = "empty") {
                     Text(stringResource(R.string.cook_no_results), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -105,14 +105,12 @@ fun CookScreen(
 
 @Composable
 private fun RecipeCard(match: RecipeMatch, language: String, onClick: () -> Unit) {
-    val required = match.ingredients.filter { !it.line.optional }
-    val have = required.count { it.state == MatchState.AVAILABLE }
     ElevatedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(match.recipe.localizedName(language), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(
                 listOf(
-                    stringResource(R.string.cook_have_count, have, required.size),
+                    stringResource(R.string.cook_have_count, match.availableRequiredCount, match.requiredCount),
                     stringResource(R.string.cook_minutes, match.recipe.minutes),
                     pluralStringResource(R.plurals.cook_servings, match.recipe.servings, match.recipe.servings)
                 ).joinToString(" · "),

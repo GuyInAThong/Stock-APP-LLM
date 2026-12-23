@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import com.example.llmstock.R
 import com.example.llmstock.data.SettingsManager
 import com.example.llmstock.data.repository.StockRepository
-import com.example.llmstock.data.sync.SyncResult
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -189,11 +188,7 @@ class SettingsViewModel @Inject constructor(
                 applicationKey = current.b2ApplicationKey,
                 bucketId = current.b2BucketId
             )
-            _feedbackMessage.value = when (val result = repository.syncWithBackblaze()) {
-                is SyncResult.Success -> UiMessage(R.string.sync_done, listOf(result.syncedCount))
-                SyncResult.MissingCredentials -> UiMessage(R.string.sync_missing_credentials)
-                is SyncResult.Error -> UiMessage(R.string.sync_failed, listOf(result.message))
-            }
+            _feedbackMessage.value = repository.syncWithBackblaze().toUiMessage()
             _isSyncing.value = false
         }
     }
