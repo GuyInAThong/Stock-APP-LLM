@@ -131,6 +131,7 @@ app/schemas/  up to 10.json (v8: locations/sub_locations; v9: sync columns; v10:
 After every change update this file: files changed, state, dependency/schema/layout changes. Edit sections in place; no narrative. One change-log line per session.
 
 ## 8. Change Log
+- 23 Dec: Undetermined location (items with no valid room surface on Home + item list), Cook menu runs on Dispatchers.Default and indexes stock once per rank call (regex pre-compiled, `bestMatch` pre-normalized), expiry-date OCR live scan in barcode scanner Add mode (CameraTextPreview composable, ExpiryOcrParser with month-name support), `AddUnitDateDialog` gains "Scan expiry date" button, `ItemEditScreen` gains "Undetermined" chip to unassign a room. 173 unit tests (19 new OCR parser tests).
 - 22 Dec: per-room cloud databases, changelog, lock, three-way merge, soft delete, JPEG pictures, auto-sync, schema 10.
 - 20 Dec: recipe domain + tests.
 - 21 Dec 00:52: Cook UI (CookScreen, RecipeDetailScreen, CookPreferencesScreen, ViewModels). Cleaned: unused strings, legacy API, empty tests, theme imports. Schema 6. Build verified offline.
