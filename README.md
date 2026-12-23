@@ -2,7 +2,7 @@
 
 ## Download Latest Release
 
-> **[Download APK - v1.0.1-schema10](https://github.com/GuyInAThong/Stock-APP-LLM/releases/latest)**
+> **[Download APK - v1.0.2-schema10](https://github.com/GuyInAThong/Stock-APP-LLM/releases/latest)**
 >
 > All releases: https://github.com/GuyInAThong/Stock-APP-LLM/releases
 
@@ -75,7 +75,8 @@ First launch: grant Camera + Internet, set language, add rooms in Settings > Loc
 
 | Release | Link | APK size | Date |
 |---------|------|----------|------|
-| **v1.0.1-schema10 (latest)** | [Release page](https://github.com/GuyInAThong/Stock-APP-LLM/releases/tag/v1.0.1-schema10) | 85.3 MB | 23 Dec 2026 |
+| **v1.0.2-schema10 (latest)** | [Release page](https://github.com/GuyInAThong/Stock-APP-LLM/releases/tag/v1.0.2-schema10) | 85.3 MB | 23 Dec 2026 |
+| v1.0.1-schema10 | [Release page](https://github.com/GuyInAThong/Stock-APP-LLM/releases/tag/v1.0.1-schema10) | 85.3 MB | 23 Dec 2026 |
 | v1.0.0-schema10 | [Release page](https://github.com/GuyInAThong/Stock-APP-LLM/releases/tag/v1.0.0-schema10) | 85.3 MB | 22 Dec 2026 |
 
 All releases: https://github.com/GuyInAThong/Stock-APP-LLM/releases
