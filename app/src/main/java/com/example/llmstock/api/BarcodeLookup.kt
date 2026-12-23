@@ -14,6 +14,7 @@ enum class LookupSource(val displayName: String, val checkName: Boolean = false)
     OPEN_BEAUTY_FACTS("Open Beauty Facts"),
     OPEN_PET_FOOD_FACTS("Open Pet Food Facts"),
     OPEN_PRODUCTS_FACTS("Open Products Facts"),
+    OPEN_LIBRARY("Open Library"),
     UPCITEMDB("UPCitemdb", checkName = true)
 }
 
@@ -27,19 +28,25 @@ data class ProductInfo(
 )
 
 /**
- * Other spellings of the same barcode, original first. A 12-digit UPC-A is the 13-digit EAN with a
- * leading 0, and catalogs store either form, so each is tried. Non-digit input is returned as-is.
+ * Other spellings of the same barcode, original first.
+ * - 12-digit UPC-A ↔ 13-digit EAN-13 (leading zero).
+ * - 10-digit ISBN-10 → 13-digit ISBN-13 (prepend "978"), so book codes are tried as EAN-13 too.
+ * Non-digit input is returned as-is (e.g. QR codes).
  */
 fun barcodeVariants(code: String): List<String> {
     val trimmed = code.trim()
     if (trimmed.isEmpty() || !trimmed.all { it.isDigit() }) return listOfNotNull(trimmed.ifEmpty { null })
     val variants = linkedSetOf(trimmed)
     when (trimmed.length) {
+        10 -> variants.add("978${trimmed.dropLast(1)}")  // ISBN-10 → ISBN-13 (drop check digit, prepend 978)
         12 -> variants.add("0$trimmed")
         13 -> if (trimmed.startsWith("0")) variants.add(trimmed.drop(1))
     }
     return variants.toList()
 }
+
+/** True when this barcode is an ISBN (book): EAN-13 starting with 978 or 979. */
+fun isIsbnBarcode(code: String): Boolean = code.length == 13 && (code.startsWith("978") || code.startsWith("979"))
 
 fun OpenFoodFactsProduct.toProductInfo(source: LookupSource): ProductInfo? {
     val name = bestName()
@@ -93,13 +100,20 @@ class BarcodeLookupEngine(
     }
 }
 
-/** App-wide lookup: Open Food/Beauty/Pet Food/Products Facts, then UPCitemdb. */
+/**
+ * App-wide lookup chain:
+ *   Primary (parallel): Open Food/Beauty/Pet Food/Products Facts + Open Library (for ISBNs)
+ *   Fallback (sequential, rate-limited): UPCitemdb
+ *
+ * Open Library is queried only for ISBN barcodes (978/979 prefix) to avoid unnecessary calls.
+ */
 @Singleton
 class BarcodeLookupService @Inject constructor(
     @Named("openfoodfacts") private val openFoodFacts: OpenFoodFactsApiService,
     @Named("openbeautyfacts") private val openBeautyFacts: OpenFoodFactsApiService,
     @Named("openpetfoodfacts") private val openPetFoodFacts: OpenFoodFactsApiService,
     @Named("openproductsfacts") private val openProductsFacts: OpenFoodFactsApiService,
+    private val openLibrary: OpenLibraryApiService,
     private val upcItemDb: UpcItemDbApiService
 ) {
     /** UPCitemdb answers 429 once the free quota is used; stop asking it for a while instead of hammering it. */
@@ -108,6 +122,13 @@ class BarcodeLookupService @Inject constructor(
     private fun openFacts(api: OpenFoodFactsApiService, source: LookupSource) = ProductSource { code ->
         val r = api.getProductByBarcode(code)
         if (r.status == 1) r.product?.toProductInfo(source) else null
+    }
+
+    /** Open Library: only called for ISBN barcodes (978/979). Returns null for everything else. */
+    private val openLibrarySource = ProductSource { code ->
+        if (!isIsbnBarcode(code)) return@ProductSource null
+        val key = "ISBN:$code"
+        openLibrary.getByIsbn(key)[key]?.toProductInfo()
     }
 
     private val upcSource = ProductSource { code ->
@@ -125,7 +146,8 @@ class BarcodeLookupService @Inject constructor(
             openFacts(openFoodFacts, LookupSource.OPEN_FOOD_FACTS),
             openFacts(openBeautyFacts, LookupSource.OPEN_BEAUTY_FACTS),
             openFacts(openPetFoodFacts, LookupSource.OPEN_PET_FOOD_FACTS),
-            openFacts(openProductsFacts, LookupSource.OPEN_PRODUCTS_FACTS)
+            openFacts(openProductsFacts, LookupSource.OPEN_PRODUCTS_FACTS),
+            openLibrarySource
         ),
         fallback = listOf(upcSource)
     )

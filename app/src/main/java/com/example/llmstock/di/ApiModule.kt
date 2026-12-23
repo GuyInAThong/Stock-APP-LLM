@@ -2,6 +2,7 @@ package com.example.llmstock.di
 
 import com.example.llmstock.api.B2ApiService
 import com.example.llmstock.api.OpenFoodFactsApiService
+import com.example.llmstock.api.OpenLibraryApiService
 import com.example.llmstock.api.UpcItemDbApiService
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
@@ -26,8 +27,9 @@ object ApiModule {
     private const val OPEN_BEAUTY_FACTS_BASE_URL = "https://world.openbeautyfacts.org/"
     private const val OPEN_PRODUCTS_FACTS_BASE_URL = "https://world.openproductsfacts.org/"
     private const val OPEN_PET_FOOD_FACTS_BASE_URL = "https://world.openpetfoodfacts.org/"
+    private const val OPEN_LIBRARY_BASE_URL = "https://openlibrary.org/"
     private const val UPCITEMDB_BASE_URL = "https://api.upcitemdb.com/"
-    private const val USER_AGENT = "LLMStock/1.0 (Android)"
+    private const val USER_AGENT = "LLMStock/1.0 (Android; contact: llmstock@example.com)"
 
     @Provides
     @Singleton
@@ -128,4 +130,9 @@ object ApiModule {
     fun provideOpenFoodFactsApiService(@Named("openfoodfacts") retrofit: Retrofit): OpenFoodFactsApiService {
         return retrofit.create(OpenFoodFactsApiService::class.java)
     }
+
+    @Provides
+    @Singleton
+    fun provideOpenLibraryApiService(okHttpClient: OkHttpClient, gson: Gson): OpenLibraryApiService =
+        lookupRetrofit(OPEN_LIBRARY_BASE_URL, okHttpClient, gson).create(OpenLibraryApiService::class.java)
 }

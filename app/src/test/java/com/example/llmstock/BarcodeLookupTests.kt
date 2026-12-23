@@ -3,14 +3,19 @@ package com.example.llmstock
 import com.example.llmstock.api.BarcodeLookupEngine
 import com.example.llmstock.api.LookupSource
 import com.example.llmstock.api.OpenFoodFactsProduct
+import com.example.llmstock.api.OpenLibraryAuthor
+import com.example.llmstock.api.OpenLibraryBook
+import com.example.llmstock.api.OpenLibraryPublisher
 import com.example.llmstock.api.ProductInfo
 import com.example.llmstock.api.ProductSource
 import com.example.llmstock.api.UpcItemDbItem
 import com.example.llmstock.api.UpcItemDbResponse
 import com.example.llmstock.api.barcodeVariants
+import com.example.llmstock.api.isIsbnBarcode
 import com.example.llmstock.api.toProductInfo
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,6 +42,41 @@ class BarcodeLookupTests {
         assertEquals(listOf("5601312110014"), barcodeVariants(" 5601312110014 "))
         assertEquals(listOf("ABC-1"), barcodeVariants("ABC-1"))
         assertEquals(emptyList<String>(), barcodeVariants("  "))
+    }
+
+    @Test
+    fun variants_isbn10ExpandsToIsbn13() {
+        // Drop last digit (check), prepend 978
+        val result = barcodeVariants("0141185198")
+        assertEquals("0141185198", result[0])
+        assertEquals("978014118519", result[1])  // 978 + first 9 digits of ISBN-10
+    }
+
+    @Test
+    fun isIsbnBarcode_onlyForKnownBookPrefixes() {
+        assertTrue(isIsbnBarcode("9780141185194"))
+        assertTrue(isIsbnBarcode("9790141185194"))
+        assertFalse(isIsbnBarcode("5449000000996"))  // Coca-Cola EAN
+        assertFalse(isIsbnBarcode("012345678905"))   // 12-digit UPC
+    }
+
+    @Test
+    fun openLibraryBook_mapsToProductInfo() {
+        val book = OpenLibraryBook(
+            title = "1984",
+            authors = listOf(OpenLibraryAuthor("George Orwell")),
+            publishers = listOf(OpenLibraryPublisher("Penguin"))
+        )
+        val info = book.toProductInfo()!!
+        assertEquals("1984", info.name)
+        assertEquals("George Orwell", info.brands)
+        assertEquals(LookupSource.OPEN_LIBRARY, info.source)
+    }
+
+    @Test
+    fun openLibraryBook_noTitle_returnsNull() {
+        assertNull(OpenLibraryBook(title = null).toProductInfo())
+        assertNull(OpenLibraryBook(title = "   ").toProductInfo())
     }
 
     @Test

@@ -7,7 +7,11 @@ import retrofit2.http.Query
 
 interface OpenFoodFactsApiService {
 
-    @GET("product/{barcode}.json")
+    /**
+     * v2 JSON-only endpoint. The old `/product/{barcode}.json` path may return HTML when a product
+     * page exists but the Accept header is missing; the v2 path always returns JSON.
+     */
+    @GET("api/v2/product/{barcode}")
     suspend fun getProductByBarcode(
         @Path("barcode") barcode: String,
         @Query("fields") fields: String = "code,product_name,product_name_en,product_name_pt,generic_name,image_url,image_small_url,image_front_url,image_front_small_url,image_ingredients_url,image_nutrition_url,image_packaging_url,selected_images,brands,categories,quantity"
