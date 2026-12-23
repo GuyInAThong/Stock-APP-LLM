@@ -6,6 +6,9 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+permissions:
+  contents: write   # needed to create releases and upload assets
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -41,4 +44,3 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: app/build/outputs/apk/debug/app-debug.apk
-          generate_release_notes: true
