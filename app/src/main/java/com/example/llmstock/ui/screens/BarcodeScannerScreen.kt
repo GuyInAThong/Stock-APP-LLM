@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.llmstock.data.model.Item
 import com.example.llmstock.ui.components.AddUnitDateDialog
+import com.example.llmstock.ui.components.CameraTextPreview
 import com.example.llmstock.ui.components.PickBatchDialog
 import com.example.llmstock.ui.viewmodel.StockScanResult
 import com.example.llmstock.ui.viewmodel.StockScanViewModel
@@ -228,8 +229,12 @@ fun BarcodeScannerScreen(
                             val item = stockScanViewModel.findItem(barcode)
                             when {
                                 item == null -> onUnknownBarcode(barcode.trim())
-                                // Adding needs an expiry date: ask first; scanning stays paused meanwhile.
-                                scanMode == ScanMode.ADD -> pendingAdd = item
+                                // Adding needs an expiry date: jump straight into the OCR camera so the user
+                                // doesn't have to tap "Scan expiry date" manually; scanning stays paused meanwhile.
+                                scanMode == ScanMode.ADD -> {
+                                    pendingAdd = item
+                                    frameMode = FrameMode.EXPIRY_OCR
+                                }
                                 item.quantity <= 0 -> {
                                     statusMessage = nothingToRemoveFormat.format(item.name)
                                     delay(SCAN_COOLDOWN_MS)
@@ -294,61 +299,6 @@ fun BarcodeScannerScreen(
             }
         }
     }
-}
-
-/** Camera preview that feeds frames to ML Kit Text Recognition and calls [onTextDetected] on the first date found. */
-@androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
-@Composable
-private fun CameraTextPreview(
-    onTextDetected: (String) -> Unit,
-    onRescanReady: ((() -> Unit) -> Unit) = {}
-) {
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
-    val textRecognizer = remember { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
-    var detected by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { onRescanReady { detected = false } }
-    DisposableEffect(Unit) {
-        onDispose { cameraExecutor.shutdown(); textRecognizer.close() }
-    }
-    AndroidView(
-        modifier = Modifier.fillMaxSize(),
-        factory = { ctx ->
-            val previewView = PreviewView(ctx)
-            val future = ProcessCameraProvider.getInstance(ctx)
-            future.addListener({
-                val provider = future.get()
-                val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
-                val analysis = ImageAnalysis.Builder()
-                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
-                    .also { ia ->
-                        ia.setAnalyzer(cameraExecutor) { proxy ->
-                            val mediaImage = proxy.image
-                            if (mediaImage != null && !detected) {
-                                val image = InputImage.fromMediaImage(mediaImage, proxy.imageInfo.rotationDegrees)
-                                textRecognizer.process(image)
-                                    .addOnSuccessListener { visionText ->
-                                        if (!detected) {
-                                            val date = TextRecognitionUtil.parseExpiryDate(visionText.text)
-                                            if (date != null) { detected = true; onTextDetected(date) }
-                                        }
-                                    }
-                                    .addOnCompleteListener { proxy.close() }
-                            } else {
-                                proxy.close()
-                            }
-                        }
-                    }
-                try {
-                    provider.unbindAll()
-                    provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
-                } catch (e: Exception) {
-                    android.util.Log.e("OCRCamera", "bind failed", e)
-                }
-            }, ContextCompat.getMainExecutor(ctx))
-            previewView
-        }
-    )
 }
 
 @androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)

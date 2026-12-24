@@ -70,7 +70,11 @@ data class ItemEditUiState(
     val onlineImages: List<String> = emptyList(),
     val showingOnlineImages: Boolean = false,
     /** If true, show the expiry date dialog after barcode scan */
-    val showExpiryScanDialog: Boolean = false
+    val showExpiryScanDialog: Boolean = false,
+    /** If true, the OCR camera is active (auto-launched right after a barcode scan). */
+    val showExpiryOcrCamera: Boolean = false,
+    /** Date the OCR camera found, if any; shown as a priority button in the expiry dialog. */
+    val recognizedExpiryDate: String? = null
 )
 
 /** Units in the form that belong to no dated batch. */
@@ -135,10 +139,7 @@ class ItemEditViewModel @Inject constructor(
                 }
                 if (initialBarcode.isNotBlank()) {
                     lookupBarcodeOnline(initialBarcode, autoApply = true)
-                    viewModelScope.launch {
-                        delay(500L)
-                        showExpiryScanDialog()
-                    }
+                    _uiState.update { it.copy(showExpiryOcrCamera = true) }
                 }
             }
         }
@@ -208,11 +209,8 @@ class ItemEditViewModel @Inject constructor(
         _uiState.update { it.copy(barcode = trimmed) }
         if (trimmed.isNotBlank()) {
             lookupBarcodeOnline(trimmed, debounceMs = 0L, autoApply = true, fallbackName = fallbackName)
-            // Show expiry scan dialog after a short delay to let lookup complete
-            viewModelScope.launch {
-                delay(500L)
-                showExpiryScanDialog()
-            }
+            // Jump straight into the OCR camera so the user isn't asked to tap "Scan expiry date" manually.
+            _uiState.update { it.copy(showExpiryOcrCamera = true) }
         }
     }
 
@@ -507,5 +505,26 @@ class ItemEditViewModel @Inject constructor(
 
     fun hideExpiryScanDialog() {
         _uiState.update { it.copy(showExpiryScanDialog = false) }
+    }
+
+    /** OCR camera found a date: stop the camera and show the dialog with that date pre-filled. */
+    fun onExpiryOcrDetected(date: String) {
+        _uiState.update {
+            it.copy(showExpiryOcrCamera = false, recognizedExpiryDate = date, showExpiryScanDialog = true)
+        }
+    }
+
+    /** User backs out of the OCR camera to enter the date manually instead. */
+    fun skipExpiryOcrCamera() {
+        _uiState.update { it.copy(showExpiryOcrCamera = false, showExpiryScanDialog = true) }
+    }
+
+    /** Re-opens the OCR camera from inside the expiry dialog ("Scan expiry date again"). */
+    fun rescanExpiryOcr() {
+        _uiState.update { it.copy(showExpiryScanDialog = false, showExpiryOcrCamera = true) }
+    }
+
+    fun clearRecognizedExpiryDate() {
+        _uiState.update { it.copy(recognizedExpiryDate = null) }
     }
 }

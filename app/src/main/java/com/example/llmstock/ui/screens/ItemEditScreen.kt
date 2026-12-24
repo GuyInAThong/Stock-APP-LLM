@@ -27,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +47,7 @@ import com.example.llmstock.data.model.FreshnessDefaults
 import com.example.llmstock.data.model.Item
 import com.example.llmstock.data.model.Store
 import com.example.llmstock.ui.components.AddUnitDateDialog
+import com.example.llmstock.ui.components.CameraTextPreview
 import com.example.llmstock.ui.components.ExpirySection
 import com.example.llmstock.ui.viewmodel.OpenFoodFactsLookupResult
 import com.example.llmstock.ui.viewmodel.ItemEditUiState
@@ -108,6 +110,18 @@ fun ItemEditScreen(
         }
     }
 
+    // Separate from cameraPermissionLauncher above: granting this one must just let the OCR preview
+    // render on the next recomposition, not launch a photo capture.
+    var ocrCameraPermissionGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val ocrCameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted -> ocrCameraPermissionGranted = granted }
+
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
@@ -140,7 +154,35 @@ fun ItemEditScreen(
             )
         }
     ) { innerPadding ->
-        // Show expiry dialog after barcode scan
+        // Auto-launched right after a barcode scan: points the camera at the package to read the expiry date,
+        // same OCR used by the bulk stock scanner. No manual tap needed to start it.
+        if (uiState.showExpiryOcrCamera) {
+            Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                if (ocrCameraPermissionGranted) {
+                    CameraTextPreview(onTextDetected = { date -> viewModel.onExpiryOcrDetected(date) })
+                } else {
+                    LaunchedEffect(Unit) { ocrCameraPermissionLauncher.launch(Manifest.permission.CAMERA) }
+                }
+                Column(
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Surface(color = Color.Black.copy(alpha = 0.75f), shape = RoundedCornerShape(20.dp)) {
+                        Text(
+                            text = stringResource(R.string.scan_expiry_prompt, uiState.name),
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = { viewModel.skipExpiryOcrCamera() }) {
+                        Text(stringResource(R.string.scan_expiry_manual_backup))
+                    }
+                }
+            }
+        }
+
+        // Shown once the OCR camera found a date (or the user backed out to enter it manually).
         if (uiState.showExpiryScanDialog) {
             AddUnitDateDialog(
                 item = Item(
@@ -154,21 +196,23 @@ fun ItemEditScreen(
                     freshDays = uiState.freshDays
                 ),
                 lastExpiryDate = null,
-                recognizedDate = null,
+                recognizedDate = uiState.recognizedExpiryDate,
                 recognizedFreshnessDays = uiState.freshDays,
                 onDateChosen = { date: String ->
                     viewModel.assignExpiry(1, date)
+                    viewModel.clearRecognizedExpiryDate()
                     viewModel.hideExpiryScanDialog()
                 },
                 onEstimated = {
                     viewModel.assignEstimatedExpiry(1)
+                    viewModel.clearRecognizedExpiryDate()
                     viewModel.hideExpiryScanDialog()
                 },
-                onScanExpiry = {
-                    // Could launch expiry OCR scanner here if needed
+                onScanExpiry = { viewModel.rescanExpiryOcr() },
+                onCancel = {
+                    viewModel.clearRecognizedExpiryDate()
                     viewModel.hideExpiryScanDialog()
-                },
-                onCancel = { viewModel.hideExpiryScanDialog() }
+                }
             )
         }
 
