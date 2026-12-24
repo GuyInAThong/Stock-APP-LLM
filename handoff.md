@@ -92,6 +92,48 @@ Android home-inventory app (Jetpack Compose, MVVM). Facts → Status → To Do �
 9. **Hardening tests:** UI tests (back stack, tabs, orientation), TalkBack, large text, contrast, locale/timezone edge cases.
 10. **Other device compatibility:** test with older app versions (they ignore B2 lock, write old file format; sync must handle both).
 
+**24 Dec: Scanner/lookup — Still Needed**
+11. **Expiry OCR not wired for item-editor scans:** `onScanExpiry` inside the post-scan `AddUnitDateDialog` in `ItemEditScreen` just dismisses the dialog; it doesn't launch `CameraTextPreview` like the stock scanner does. The item editor isn't a `@Composable` with its own `FrameMode` state machine, so wiring this needs either lifting that state up or a dedicated mini-screen.
+12. **Auto-apply picks the catalog's first hit unconditionally:** no per-source confidence check before overwriting the name — a `checkName=true` source (UPCitemdb) can silently set a wrong/shop-style name on first scan. User isn't warned before the name changes, only after (via the lookup card still shown below).
+13. **No sync-payload fallback test for `autoRestock`:** Gson skips Kotlin defaults for missing JSON fields; an older device's payload without `autoRestock` could deserialize as `false` and silently vanish from the shopping list on this device. Flagged previously, never verified. Needs a unit test feeding raw JSON without the field through the actual Gson instance used by sync.
+14. **CODABAR/PDF417 untested on real hardware:** no physical medication/cosmetic barcode has been scanned; only confirmed to compile and keep existing formats scanning.
+
+## 9. Known Unfinished / Untested (consolidated, 24 Dec)
+This list merges every "Built, not tested", "pending", or explicitly stubbed item mentioned anywhere in this file, plus the new gaps found 24 Dec, so it can be worked from directly.
+
+**Never run against real infrastructure**
+- B2 multi-device sync: all sync code (SyncEngine, SyncLock, ItemMerger, LocationMerger, B2CloudStore, ImageSync) is unit-tested against a fake bucket only. Never run against a real B2 bucket or two real phones.
+- Schema 9→10 migration: SQL reviewed, never run on a real phone with pre-existing data.
+- B2 key storage: stored as plain text in DataStore; encryption (Android Keystore / EncryptedSharedPreferences) not implemented.
+- Stale B2 lock / lifecycle rule: not configured on any real bucket.
+- Old-app-version interop: no device has actually run an old client against a new-schema bucket to confirm the merge logic degrades safely.
+
+**Built but not exercised end-to-end**
+- 5-catalog barcode lookup chain (Open Food/Beauty/Pet Food/Products Facts + Open Library + UPCitemdb fallback): unit-tested with fakes; never confirmed against the live APIs from a device (rate limits, real payload shapes, network failures only simulated).
+- Freshness screen (`warnDays`, per-item/category freshness): built, not tested interactively.
+- Recipes: domain logic (allergens, diet filters, ranking, "I cooked this") has unit tests; Cook/RecipeDetail/CookPreferences screens never tested on a device. The 7 starter recipes are not reviewed by a cook.
+- Cook servings field: `RecipePreferences.servings` exists in the data model but no UI sets or shows it.
+- Recipe name-matching is naive ("Chocolate de leite" would match "leite"/milk) — known false-positive risk, unresolved.
+
+**Explicitly stubbed / partially wired**
+- Expiry-date OCR camera capture: works inside the bulk stock scanner (`BarcodeScannerScreen`, `FrameMode.EXPIRY_OCR`) but the equivalent button inside the item editor's post-scan dialog (added 24 Dec) does not launch the camera — it just closes the dialog. See To Do #11.
+- OCR date/freshness parsing: only DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, YYYY-MM-DD and digit "X days/months" are recognized. No month names (Dec, Dezembro), no Portuguese keywords beyond CONSUMIR/VALIDADE/VALÁVEL (no "vencimento", "validade", "dentro de").
+- Auto-applied barcode-lookup name has no confidence gate: a `checkName=true` source can overwrite the item name with a wrong/shop-style string on first scan before the user sees the lookup card. See To Do #12.
+- `autoRestock` + old-client sync payload interaction (Gson default-value gap): flagged as a risk when the field was added, never actually tested end-to-end with a real serialized/deserialized payload. See To Do #13.
+- CODABAR/PDF417 scanning: added to `BarcodeScannerOptions`, never scanned against a real medication/cosmetic/ID barcode. See To Do #14.
+
+**UI / platform gaps**
+- No TalkBack, large-text, or high-contrast pass on any screen.
+- No orientation-change / process-death / back-stack UI tests.
+- No locale/timezone edge-case tests beyond the EN/PT string pair; pt-PT strings are not native-reviewed.
+- Scanner: no quantity input (always ±1 per scan), no undo of the last scan; "same as last expiry date" only lasts while the scanner screen stays open.
+- "Today" does not roll over at midnight until some other state change forces a recomposition.
+- Unassigned ("Undetermined") items are only reachable via search or the dedicated `/location/UNDETERMINED` route; there's no badge/count surfaced on Home itself.
+
+**Infra**
+- `app/debug.keystore` is now committed so CI and local builds share a signing cert (fix for the "not installed" bug, 24 Dec). This means the private key for this specific debug cert is in the repo — acceptable for a personal debug-only app, but would need a proper release keystore (kept outside the repo, injected via CI secret) before any real distribution.
+- `versionCode` must be bumped by hand for every tag; nothing automates this, so it's easy to forget again (happened twice already — v1.0 through v1.0.6 all shared versionCode 1 or 2 before this was caught).
+
 
 ## 6. Known Issues
 
@@ -131,6 +173,8 @@ app/schemas/  up to 10.json (v8: locations/sub_locations; v9: sync columns; v10:
 After every change update this file: files changed, state, dependency/schema/layout changes. Edit sections in place; no narrative. One change-log line per session.
 
 ## 8. Change Log
+- 24 Dec: **Signing + versioning fix.** `app/build.gradle.kts` had `versionCode=1` unchanged since v1.0, so every CI-built release was rejected as an "update" by Android (same/lower versionCode blocks install). Also, CI generated a fresh debug keystore every run (different cert than local builds), which also blocks installing over an existing app. Fixed by committing `app/debug.keystore` (the dev machine's keystore) and wiring `signingConfigs.debug` to it in `build.gradle.kts`; `.gitignore` carries a `!app/debug.keystore` exception. versionCode now bumped manually per release (currently 3, v1.0.7).
+- 24 Dec: **Barcode scan UX.** `ItemEditViewModel.onBarcodeScanned`/initial-barcode-arg path now auto-applies the first successful catalog lookup (name + image) instead of requiring a manual "Apply" tap; falls back to a translated "Product {barcode}" name when no catalog has one. Added error logging (`Log.e("BarcodeLookup", ...)`) for silent lookup failures. After any barcode scan in the item editor, `showExpiryScanDialog` now surfaces `AddUnitDateDialog` so the user is prompted for an expiry date (same dialog used by the stock scanner); its "Scan expiry date" button is wired but the actual OCR camera for this specific entry point is not (see To Do #4 — pre-existing limitation, not new). `BarcodeScannerScreen`'s ML Kit `BarcodeScannerOptions` now also recognizes `FORMAT_CODABAR` (common on medication) and `FORMAT_PDF417` (medical devices, ID-style barcodes), in addition to EAN-13/8, UPC-A/E, CODE-128/39, ITF, QR, DATA_MATRIX.
 - 23 Dec: Undetermined location (items with no valid room surface on Home + item list), Cook menu runs on Dispatchers.Default and indexes stock once per rank call (regex pre-compiled, `bestMatch` pre-normalized), expiry-date OCR live scan in barcode scanner Add mode (CameraTextPreview composable, ExpiryOcrParser with month-name support), `AddUnitDateDialog` gains "Scan expiry date" button, `ItemEditScreen` gains "Undetermined" chip to unassign a room. 173 unit tests (19 new OCR parser tests).
 - 22 Dec: per-room cloud databases, changelog, lock, three-way merge, soft delete, JPEG pictures, auto-sync, schema 10.
 - 20 Dec: recipe domain + tests.
