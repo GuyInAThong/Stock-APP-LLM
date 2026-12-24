@@ -43,7 +43,9 @@ import com.example.llmstock.data.local.LocationEntity
 import com.example.llmstock.data.local.SubLocationEntity
 import com.example.llmstock.data.model.Category
 import com.example.llmstock.data.model.FreshnessDefaults
+import com.example.llmstock.data.model.Item
 import com.example.llmstock.data.model.Store
+import com.example.llmstock.ui.components.AddUnitDateDialog
 import com.example.llmstock.ui.components.ExpirySection
 import com.example.llmstock.ui.viewmodel.OpenFoodFactsLookupResult
 import com.example.llmstock.ui.viewmodel.ItemEditUiState
@@ -69,9 +71,10 @@ fun ItemEditScreen(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var pendingCameraFile by remember { mutableStateOf<File?>(null) }
 
+    val scannedFallbackName = stringResource(R.string.product_fallback_name, scannedBarcode.orEmpty())
     LaunchedEffect(scannedBarcode) {
         if (!scannedBarcode.isNullOrBlank()) {
-            viewModel.onBarcodeScanned(scannedBarcode)
+            viewModel.onBarcodeScanned(scannedBarcode, fallbackName = scannedFallbackName)
             onScannedBarcodeConsumed()
         }
     }
@@ -137,6 +140,38 @@ fun ItemEditScreen(
             )
         }
     ) { innerPadding ->
+        // Show expiry dialog after barcode scan
+        if (uiState.showExpiryScanDialog) {
+            AddUnitDateDialog(
+                item = Item(
+                    id = uiState.id ?: "",
+                    name = uiState.name,
+                    barcode = uiState.barcode.ifBlank { null },
+                    quantity = 1,
+                    minQuantity = 0,
+                    location = uiState.location?.id.orEmpty(),
+                    imageUrl = uiState.imageUrl,
+                    freshDays = uiState.freshDays
+                ),
+                lastExpiryDate = null,
+                recognizedDate = null,
+                recognizedFreshnessDays = uiState.freshDays,
+                onDateChosen = { date: String ->
+                    viewModel.assignExpiry(1, date)
+                    viewModel.hideExpiryScanDialog()
+                },
+                onEstimated = {
+                    viewModel.assignEstimatedExpiry(1)
+                    viewModel.hideExpiryScanDialog()
+                },
+                onScanExpiry = {
+                    // Could launch expiry OCR scanner here if needed
+                    viewModel.hideExpiryScanDialog()
+                },
+                onCancel = { viewModel.hideExpiryScanDialog() }
+            )
+        }
+
         if (uiState.isLoading) {
             Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()

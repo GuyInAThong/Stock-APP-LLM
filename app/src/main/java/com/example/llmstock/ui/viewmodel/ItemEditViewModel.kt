@@ -68,7 +68,9 @@ data class ItemEditUiState(
     val lookupInProgress: Boolean = false,
     val lookupResult: OpenFoodFactsLookupResult? = null,
     val onlineImages: List<String> = emptyList(),
-    val showingOnlineImages: Boolean = false
+    val showingOnlineImages: Boolean = false,
+    /** If true, show the expiry date dialog after barcode scan */
+    val showExpiryScanDialog: Boolean = false
 )
 
 /** Units in the form that belong to no dated batch. */
@@ -132,7 +134,11 @@ class ItemEditViewModel @Inject constructor(
                     )
                 }
                 if (initialBarcode.isNotBlank()) {
-                    lookupBarcodeOnline(initialBarcode)
+                    lookupBarcodeOnline(initialBarcode, autoApply = true)
+                    viewModelScope.launch {
+                        delay(500L)
+                        showExpiryScanDialog()
+                    }
                 }
             }
         }
@@ -196,11 +202,17 @@ class ItemEditViewModel @Inject constructor(
         }
     }
 
-    fun onBarcodeScanned(barcode: String) {
+    /** [fallbackName] is supplied by the screen (translated) and used only when the catalog has no usable name. */
+    fun onBarcodeScanned(barcode: String, fallbackName: String? = null) {
         val trimmed = barcode.trim()
         _uiState.update { it.copy(barcode = trimmed) }
         if (trimmed.isNotBlank()) {
-            lookupBarcodeOnline(trimmed, debounceMs = 0L)
+            lookupBarcodeOnline(trimmed, debounceMs = 0L, autoApply = true, fallbackName = fallbackName)
+            // Show expiry scan dialog after a short delay to let lookup complete
+            viewModelScope.launch {
+                delay(500L)
+                showExpiryScanDialog()
+            }
         }
     }
 
@@ -342,7 +354,12 @@ class ItemEditViewModel @Inject constructor(
         _uiState.update { it.copy(showingOnlineImages = show) }
     }
 
-    fun lookupBarcodeOnline(barcode: String = _uiState.value.barcode, debounceMs: Long = 0L) {
+    fun lookupBarcodeOnline(
+        barcode: String = _uiState.value.barcode,
+        debounceMs: Long = 0L,
+        autoApply: Boolean = false,
+        fallbackName: String? = null
+    ) {
         val trimmed = barcode.trim()
         if (trimmed.isBlank()) return
         lookupJob?.cancel()
@@ -353,20 +370,39 @@ class ItemEditViewModel @Inject constructor(
                 val product = barcodeLookup.lookup(trimmed)
                 if (product != null) {
                     val images = product.imageUrls
+                    val success = OpenFoodFactsLookupResult.Success(
+                        productName = product.name,
+                        imageUrl = images.firstOrNull(),
+                        brands = product.brands,
+                        quantity = product.quantity,
+                        isApplied = false,
+                        source = product.source
+                    )
                     _uiState.update {
                         it.copy(
                             lookupInProgress = false,
                             onlineImages = images,
                             showingOnlineImages = images.isNotEmpty(),
-                            lookupResult = OpenFoodFactsLookupResult.Success(
-                                productName = product.name,
-                                imageUrl = images.firstOrNull(),
-                                brands = product.brands,
-                                quantity = product.quantity,
-                                isApplied = false,
-                                source = product.source
-                            )
+                            lookupResult = success
                         )
+                    }
+                    // Auto-apply on scan: populates name/image immediately so the user doesn't need to tap Apply.
+                    if (autoApply) {
+                        _uiState.update { state ->
+                            val resolvedName = success.productName?.takeIf { it.isNotBlank() }
+                                ?: success.brands?.takeIf { it.isNotBlank() }
+                                ?: state.name.takeIf { it.isNotBlank() }
+                                ?: fallbackName
+                                ?: trimmed
+                            val resolvedImage = success.imageUrl ?: state.imageUrl
+                            state.copy(
+                                name = resolvedName,
+                                nameError = false,
+                                imageUrl = resolvedImage,
+                                onlineImageUrl = resolvedImage ?: state.onlineImageUrl,
+                                lookupResult = success.copy(isApplied = true)
+                            )
+                        }
                     }
                 } else {
                     _uiState.update {
@@ -379,6 +415,7 @@ class ItemEditViewModel @Inject constructor(
                     }
                 }
             } catch (e: Exception) {
+                android.util.Log.e("BarcodeLookup", "Lookup failed for $trimmed", e)
                 _uiState.update {
                     it.copy(
                         lookupInProgress = false,
@@ -462,5 +499,13 @@ class ItemEditViewModel @Inject constructor(
             repository.deleteItemById(id)
             _uiState.update { it.copy(isDeleted = true) }
         }
+    }
+
+    fun showExpiryScanDialog() {
+        _uiState.update { it.copy(showExpiryScanDialog = true) }
+    }
+
+    fun hideExpiryScanDialog() {
+        _uiState.update { it.copy(showExpiryScanDialog = false) }
     }
 }

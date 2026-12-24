@@ -371,7 +371,9 @@ private fun CameraBarcodePreview(
                 Barcode.FORMAT_CODE_39,
                 Barcode.FORMAT_ITF,
                 Barcode.FORMAT_QR_CODE,
-                Barcode.FORMAT_DATA_MATRIX
+                Barcode.FORMAT_DATA_MATRIX,
+                Barcode.FORMAT_CODABAR,         // Medication, food products
+                Barcode.FORMAT_PDF417           // Medical devices, complex barcodes
             )
             .build()
         BarcodeScanning.getClient(options)
