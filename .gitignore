@@ -25,3 +25,6 @@ build/
 *.jpeg
 *.JPG
 *.JPEG
+
+# Debug keystore exception — commit this so CI uses the same signing key
+!app/debug.keystore
