@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.llmstock.data.model.FreshnessDefaults
 import com.example.llmstock.data.model.Item
 import com.example.llmstock.ui.components.AddUnitDateDialog
 import com.example.llmstock.ui.components.CameraTextPreview
@@ -160,8 +161,7 @@ fun BarcodeScannerScreen(
                                 ocrResult = date
                                 recognizedDate = date
                                 frameMode = FrameMode.BARCODE  // return to dialog
-                            },
-                            onRescanReady = { resumeScanning = it }
+                            }
                         )
                     }
                     Column(
@@ -217,9 +217,14 @@ fun BarcodeScannerScreen(
                 onCancel = ::cancelPending
             )
         }
-        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+        // Only one camera preview may exist at a time: the barcode preview leaves the screen while the
+        // expiry-date camera is open, and binds the camera again when it comes back.
+        val ocrActive = pendingAdd != null && frameMode == FrameMode.EXPIRY_OCR
+        if (!ocrActive) Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             if (hasCameraPermission) {
                 CameraBarcodePreview(
+                    // Stay paused if a dialog is still open, so the same barcode is not read again behind it.
+                    startPaused = pendingAdd != null || pendingRemove != null,
                     onBarcodeDetected = { barcode ->
                         if (!adjustStock) {
                             onBarcodeDetected(barcode)
@@ -229,8 +234,12 @@ fun BarcodeScannerScreen(
                             val item = stockScanViewModel.findItem(barcode)
                             when {
                                 item == null -> onUnknownBarcode(barcode.trim())
-                                // Adding needs an expiry date: jump straight into the OCR camera so the user
-                                // doesn't have to tap "Scan expiry date" manually; scanning stays paused meanwhile.
+                                // "Good for (days)" is filled in: date the unit from it without asking.
+                                scanMode == ScanMode.ADD && item.freshDays != null &&
+                                    item.freshDays in 1..FreshnessDefaults.MAX_DAYS ->
+                                    finishScan(stockScanViewModel.addEstimatedUnit(barcode))
+                                // Otherwise adding needs an expiry date: jump straight into the OCR camera so the
+                                // user doesn't have to tap "Scan expiry date"; scanning stays paused meanwhile.
                                 scanMode == ScanMode.ADD -> {
                                     pendingAdd = item
                                     frameMode = FrameMode.EXPIRY_OCR
@@ -246,7 +255,10 @@ fun BarcodeScannerScreen(
                             }
                         }
                     },
-                    onCameraBound = { cameraRef = it },
+                    onCameraBound = {
+                        cameraRef = it
+                        it.cameraControl.enableTorch(torchEnabled)
+                    },
                     onResumeReady = { resumeScanning = it }
                 )
                 Box(
@@ -306,7 +318,8 @@ fun BarcodeScannerScreen(
 private fun CameraBarcodePreview(
     onBarcodeDetected: (String) -> Unit,
     onCameraBound: (Camera) -> Unit,
-    onResumeReady: ((() -> Unit) -> Unit) = {}
+    onResumeReady: ((() -> Unit) -> Unit) = {},
+    startPaused: Boolean = false
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
@@ -328,7 +341,7 @@ private fun CameraBarcodePreview(
             .build()
         BarcodeScanning.getClient(options)
     }
-    var detected by remember { mutableStateOf(false) }
+    var detected by remember { mutableStateOf(startPaused) }
     LaunchedEffect(Unit) {
         onResumeReady { detected = false }
     }
@@ -346,6 +359,7 @@ private fun CameraBarcodePreview(
             val previewView = PreviewView(ctx)
             val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
             cameraProviderFuture.addListener({
+                if (cameraExecutor.isShutdown) return@addListener
                 val cameraProvider = cameraProviderFuture.get()
                 val preview = Preview.Builder().build().also {
                     it.surfaceProvider = previewView.surfaceProvider

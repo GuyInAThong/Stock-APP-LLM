@@ -11,10 +11,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
 import com.example.llmstock.data.model.DateType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +33,8 @@ import com.example.llmstock.util.IsoDate
 /** Expiry section of the item editor: dated batches, undated units, and the call to action. */
 @Composable
 fun ExpirySection(
+    itemKey: String?,
+    onScanExpiry: () -> Unit,
     batches: List<Batch>,
     untrackedUnits: Int,
     showError: Boolean,
@@ -119,19 +119,20 @@ fun ExpirySection(
             Button(onClick = { showAssign = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.set_expiry_date))
             }
+            OutlinedButton(onClick = onScanExpiry, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.scan_expiry_date))
+            }
         }
-        OutlinedTextField(
-            value = freshDays?.toString().orEmpty(),
-            onValueChange = onFreshDaysChange,
-            label = { Text(stringResource(R.string.fresh_days_label)) },
-            supportingText = {
-                Text(
-                    if (defaultFreshDays != null) pluralStringResource(R.plurals.fresh_days_default_hint, defaultFreshDays, defaultFreshDays)
-                    else stringResource(R.string.fresh_days_none_hint)
-                )
+        FreshPeriodField(
+            itemKey = itemKey,
+            days = freshDays,
+            label = stringResource(R.string.fresh_days_label),
+            onDaysChange = onFreshDaysChange,
+            hint = if (defaultFreshDays != null) {
+                pluralStringResource(R.plurals.fresh_days_default_hint, defaultFreshDays, defaultFreshDays)
+            } else {
+                stringResource(R.string.fresh_days_none_hint)
             },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
     }

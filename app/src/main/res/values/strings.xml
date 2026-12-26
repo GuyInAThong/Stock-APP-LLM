@@ -157,7 +157,7 @@
         <item quantity="other">%1$d days</item>
     </plurals>
     <string name="expiry_warning_off">Off (only on the day)</string>
-    <string name="fresh_days_label">Good for (days) when no printed date</string>
+    <string name="fresh_days_label">Good for (when no printed date)</string>
     <plurals name="fresh_days_default_hint">
         <item quantity="one">Default for this category: %1$d day</item>
         <item quantity="other">Default for this category: %1$d days</item>
@@ -178,6 +178,8 @@
     <string name="settings_freshness_hint">How long products without a printed date stay good. Leave empty to use the category default.</string>
     <string name="settings_freshness_empty">No items yet.</string>
     <string name="fresh_days_unit">days</string>
+    <string name="fresh_months_unit">months</string>
+    <string name="fresh_months_as_days">= %1$d days</string>
     <string name="fresh_days_default_short">Default: %1$d</string>
     <string name="fresh_days_not_set">Not set</string>
     <string name="cook_preferences">Diet and allergies</string>
@@ -284,5 +286,20 @@
     <string name="product_fallback_name">Product %1$s</string>
     <string name="auto_restock_label">Add to grocery list when low</string>
     <string name="auto_restock_hint">When off, this item never appears on the shopping list, even when it runs out.</string>
+    <string name="notifications_toggle">Expiry notifications</string>
+    <string name="notifications_hint">Once a day, around 9:00, about expired and expiring stock.</string>
+    <string name="notifications_blocked">Notifications are blocked. Allow them in the phone settings.</string>
+    <string name="notification_channel_expiry">Expiry reminders</string>
+    <string name="notification_expiry_title">Check your stock</string>
+    <plurals name="notification_expired">
+        <item quantity="one">%1$d item expired</item>
+        <item quantity="other">%1$d items expired</item>
+    </plurals>
+    <plurals name="notification_soon">
+        <item quantity="one">%1$d item to use soon</item>
+        <item quantity="other">%1$d items to use soon</item>
+    </plurals>
+    <string name="notification_expired_names">Expired: %1$s</string>
+    <string name="notification_soon_names">Use soon: %1$s</string>
 </resources>
 

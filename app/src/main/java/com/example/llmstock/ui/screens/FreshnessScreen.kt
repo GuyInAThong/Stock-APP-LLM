@@ -47,6 +47,7 @@ import com.example.llmstock.R
 import com.example.llmstock.data.AppSettings
 import com.example.llmstock.data.model.FreshnessDefaults
 import com.example.llmstock.data.model.Item
+import com.example.llmstock.ui.components.FreshPeriodField
 import com.example.llmstock.ui.viewmodel.FreshnessViewModel
 
 /** Per-item freshness periods, grouped by category like the Stock screen. */
@@ -177,7 +178,6 @@ private fun FreshnessRow(
     val default = FreshnessDefaults.forCategory(item.category)
     // Local text is the source of truth while typing. Keyed on the id only: re-keying on the saved value would
     // overwrite the field with a stale value when a fast typist's earlier keystroke finishes saving.
-    var freshText by remember(item.id) { mutableStateOf(item.freshDays?.toString().orEmpty()) }
     var warnText by remember(item.id) { mutableStateOf(item.warnDays?.toString().orEmpty()) }
 
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -190,16 +190,11 @@ private fun FreshnessRow(
         )
         Spacer(Modifier.height(4.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                value = freshText,
-                onValueChange = { input ->
-                    freshText = input.filter { it.isDigit() }.take(4)
-                    onFreshDaysChange(freshText)
-                },
-                label = { Text(stringResource(R.string.fresh_days_short_label)) },
-                suffix = { Text(stringResource(R.string.fresh_days_unit)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
+            FreshPeriodField(
+                itemKey = item.id,
+                days = item.freshDays,
+                label = stringResource(R.string.fresh_days_short_label),
+                onDaysChange = onFreshDaysChange,
                 modifier = Modifier.weight(1f)
             )
             // Blank means "use the global window", so the placeholder shows what that currently is.

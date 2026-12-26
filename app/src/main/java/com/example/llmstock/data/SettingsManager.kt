@@ -1,6 +1,7 @@
 package com.example.llmstock.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -31,6 +32,7 @@ class SettingsManager(private val context: Context) {
         val SYNC_PENDING_REVISION = stringPreferencesKey("sync_pending_revision")
         val SYNC_LAST_SUCCESS = longPreferencesKey("sync_last_success")
         val EXPIRY_LEAD_DAYS = intPreferencesKey("expiry_lead_days")
+        val EXPIRY_NOTIFICATIONS = booleanPreferencesKey("expiry_notifications")
         val RECIPE_DIETS = stringSetPreferencesKey("recipe_diets")
         val RECIPE_ALLERGIES = stringSetPreferencesKey("recipe_allergies")
         val RECIPE_DISLIKES = stringSetPreferencesKey("recipe_dislikes")
@@ -62,8 +64,13 @@ class SettingsManager(private val context: Context) {
             lastSyncTimestamp = preferences[LAST_SYNC_TIMESTAMP] ?: 0L,
             lastSyncStatus = preferences[LAST_SYNC_STATUS] ?: "",
             expiryLeadDays = (preferences[EXPIRY_LEAD_DAYS] ?: AppSettings.DEFAULT_EXPIRY_LEAD_DAYS)
-                .coerceIn(0, AppSettings.MAX_EXPIRY_LEAD_DAYS)
+                .coerceIn(0, AppSettings.MAX_EXPIRY_LEAD_DAYS),
+            expiryNotifications = preferences[EXPIRY_NOTIFICATIONS] ?: false
         )
+    }
+
+    suspend fun updateExpiryNotifications(enabled: Boolean) {
+        context.dataStore.edit { it[EXPIRY_NOTIFICATIONS] = enabled }
     }
 
     val expiryLeadDaysFlow: Flow<Int> = appSettingsFlow.map { it.expiryLeadDays }

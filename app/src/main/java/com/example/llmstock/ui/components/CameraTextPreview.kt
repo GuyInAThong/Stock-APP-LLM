@@ -39,9 +39,15 @@ fun CameraTextPreview(
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
     val textRecognizer = remember { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
     var detected by remember { mutableStateOf(false) }
+    // Holds the bound provider so it can be unbound on dispose (the analyzer must not outlive the executor).
+    val providerHolder = remember { arrayOfNulls<ProcessCameraProvider>(1) }
     LaunchedEffect(Unit) { onRescanReady { detected = false } }
     DisposableEffect(Unit) {
-        onDispose { cameraExecutor.shutdown(); textRecognizer.close() }
+        onDispose {
+            providerHolder[0]?.unbindAll()
+            cameraExecutor.shutdown()
+            textRecognizer.close()
+        }
     }
     AndroidView(
         modifier = Modifier.fillMaxSize(),
@@ -49,7 +55,10 @@ fun CameraTextPreview(
             val previewView = PreviewView(ctx)
             val future = ProcessCameraProvider.getInstance(ctx)
             future.addListener({
+                // The preview may already be gone (user backed out before the camera was ready).
+                if (cameraExecutor.isShutdown) return@addListener
                 val provider = future.get()
+                providerHolder[0] = provider
                 val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
                 val analysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()

@@ -86,6 +86,8 @@ fun ItemEditScreen(
     }
 
     val scope = rememberCoroutineScope()
+    // Kept here so the form returns to the same place after the expiry-date camera closes.
+    val formScrollState = rememberScrollState()
 
     val takePictureLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
@@ -216,6 +218,9 @@ fun ItemEditScreen(
             )
         }
 
+        // The form is not drawn over the expiry-date camera.
+        if (uiState.showExpiryOcrCamera) return@Scaffold
+
         if (uiState.isLoading) {
             Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
@@ -224,6 +229,7 @@ fun ItemEditScreen(
             ItemEditForm(
                 uiState = uiState,
                 viewModel = viewModel,
+                scrollState = formScrollState,
                 onScanBarcode = onNavigateToScanner,
                 onNavigateBack = onNavigateBack,
                 onTakePhoto = {
@@ -267,6 +273,7 @@ fun ItemEditScreen(
 private fun ItemEditForm(
     uiState: ItemEditUiState,
     viewModel: ItemEditViewModel,
+    scrollState: androidx.compose.foundation.ScrollState,
     onScanBarcode: () -> Unit,
     onNavigateBack: () -> Unit,
     onTakePhoto: () -> Unit,
@@ -274,7 +281,7 @@ private fun ItemEditForm(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier = modifier.fillMaxSize().verticalScroll(scrollState).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         OutlinedTextField(
@@ -446,6 +453,8 @@ private fun ItemEditForm(
 
         if (uiState.quantity > 0) {
             ExpirySection(
+                itemKey = uiState.id,
+                onScanExpiry = viewModel::rescanExpiryOcr,
                 batches = uiState.batches.orEmpty(),
                 untrackedUnits = uiState.untrackedQuantity,
                 showError = uiState.expiryError,

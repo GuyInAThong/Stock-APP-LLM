@@ -88,6 +88,19 @@ val ItemEditUiState.untrackedQuantity: Int
 val ItemEditUiState.hasUnacceptableUndatedUnits: Boolean
     get() = untrackedQuantity > originalUntracked
 
+/**
+ * When "Good for (days)" is filled in, gives newly added undated units an estimated date ([today] + that period)
+ * so the user needs no extra step. Grandfathered undated units stay as they are.
+ */
+fun ItemEditUiState.withAutoEstimatedDates(today: String): ItemEditUiState {
+    val days = freshDays ?: return this
+    val newUndated = untrackedQuantity - originalUntracked
+    if (newUndated <= 0) return this
+    val until = IsoDate.addDays(today, days) ?: return this
+    val result = assignDatedUnits(quantity, batches, newUndated, until, DateType.ESTIMATED, today)
+    return copy(quantity = result.total, batches = result.batches, expiryError = false)
+}
+
 sealed class OpenFoodFactsLookupResult {
     data class Success(
         val productName: String?,
@@ -210,7 +223,8 @@ class ItemEditViewModel @Inject constructor(
         if (trimmed.isNotBlank()) {
             lookupBarcodeOnline(trimmed, debounceMs = 0L, autoApply = true, fallbackName = fallbackName)
             // Jump straight into the OCR camera so the user isn't asked to tap "Scan expiry date" manually.
-            _uiState.update { it.copy(showExpiryOcrCamera = true) }
+            // Not needed when "Good for (days)" is filled in: saving dates the new units from it.
+            _uiState.update { it.copy(showExpiryOcrCamera = it.freshDays == null) }
         }
     }
 
@@ -451,7 +465,7 @@ class ItemEditViewModel @Inject constructor(
     }
 
     fun saveItem(onComplete: () -> Unit) {
-        val state = _uiState.value
+        val state = _uiState.value.withAutoEstimatedDates(IsoDate.today())
         val trimmedName = state.name.trim()
         if (trimmedName.isEmpty()) {
             _uiState.update { it.copy(nameError = true) }

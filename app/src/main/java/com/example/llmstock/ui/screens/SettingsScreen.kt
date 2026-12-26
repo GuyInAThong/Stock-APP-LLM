@@ -1,8 +1,14 @@
 package com.example.llmstock.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.Alignment
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -51,6 +57,24 @@ fun SettingsScreen(
         }
     }
 
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) viewModel.setExpiryNotifications(true) else viewModel.onNotificationsBlocked()
+    }
+    // Turning the switch on may need the Android 13+ permission, or notifications may be off in system settings.
+    val onToggleNotifications: (Boolean) -> Unit = { enabled ->
+        when {
+            !enabled -> viewModel.setExpiryNotifications(false)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED ->
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            !NotificationManagerCompat.from(context).areNotificationsEnabled() -> viewModel.onNotificationsBlocked()
+            else -> viewModel.setExpiryNotifications(true)
+        }
+    }
+
     val resources = LocalResources.current
     LaunchedEffect(uiState.feedbackMessage) {
         val msg = uiState.feedbackMessage
@@ -79,6 +103,7 @@ fun SettingsScreen(
         SettingsContent(
             uiState = uiState,
             onSetLanguage = viewModel::setLanguage,
+            onToggleNotifications = onToggleNotifications,
             onOpenFreshness = onNavigateToFreshness,
             onOpenLocations = onNavigateToLocations,
             onKeyIdChange = viewModel::onB2KeyIdChange,
@@ -98,6 +123,7 @@ fun SettingsScreen(
 private fun SettingsContent(
     uiState: SettingsUiState,
     onSetLanguage: (String) -> Unit,
+    onToggleNotifications: (Boolean) -> Unit,
     onOpenFreshness: () -> Unit,
     onOpenLocations: () -> Unit,
     onKeyIdChange: (String) -> Unit,
@@ -155,6 +181,20 @@ private fun SettingsContent(
                 )
                 OutlinedButton(onClick = onOpenFreshness, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.settings_freshness))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(stringResource(R.string.notifications_toggle), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(R.string.notifications_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(checked = uiState.expiryNotifications, onCheckedChange = onToggleNotifications)
                 }
             }
         }

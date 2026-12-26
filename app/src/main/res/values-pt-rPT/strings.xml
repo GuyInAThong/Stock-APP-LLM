@@ -157,7 +157,7 @@
         <item quantity="other">%1$d dias</item>
     </plurals>
     <string name="expiry_warning_off">Desligado (só no próprio dia)</string>
-    <string name="fresh_days_label">Bom durante (dias) sem data impressa</string>
+    <string name="fresh_days_label">Bom durante (sem data impressa)</string>
     <plurals name="fresh_days_default_hint">
         <item quantity="one">PredefiniÃ§Ã£o desta categoria: %1$d dia</item>
         <item quantity="other">Predefinição desta categoria: %1$d dias</item>
@@ -178,6 +178,8 @@
     <string name="settings_freshness_hint">Durante quanto tempo os produtos sem data impressa se mantêm bons. Deixe vazio para usar a predefinição da categoria.</string>
     <string name="settings_freshness_empty">Ainda sem artigos.</string>
     <string name="fresh_days_unit">dias</string>
+    <string name="fresh_months_unit">meses</string>
+    <string name="fresh_months_as_days">= %1$d dias</string>
     <string name="fresh_days_default_short">Predefinição: %1$d</string>
     <string name="fresh_days_not_set">Não definido</string>
     <string name="cook_preferences">Dieta e alergias</string>
@@ -284,5 +286,20 @@
     <string name="product_fallback_name">Produto %1$s</string>
     <string name="auto_restock_label">Adicionar à lista de compras quando faltar</string>
     <string name="auto_restock_hint">Quando desligado, este item nunca aparece na lista de compras, mesmo quando o stock acaba.</string>
+    <string name="notifications_toggle">Notificações de validade</string>
+    <string name="notifications_hint">Uma vez por dia, por volta das 9:00, sobre artigos expirados ou a expirar.</string>
+    <string name="notifications_blocked">As notificações estão bloqueadas. Permita-as nas definições do telemóvel.</string>
+    <string name="notification_channel_expiry">Lembretes de validade</string>
+    <string name="notification_expiry_title">Verifique o seu stock</string>
+    <plurals name="notification_expired">
+        <item quantity="one">%1$d artigo expirado</item>
+        <item quantity="other">%1$d artigos expirados</item>
+    </plurals>
+    <plurals name="notification_soon">
+        <item quantity="one">%1$d artigo para usar em breve</item>
+        <item quantity="other">%1$d artigos para usar em breve</item>
+    </plurals>
+    <string name="notification_expired_names">Expirados: %1$s</string>
+    <string name="notification_soon_names">Usar em breve: %1$s</string>
 </resources>
 

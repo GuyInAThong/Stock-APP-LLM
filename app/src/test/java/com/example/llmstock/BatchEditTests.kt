@@ -6,6 +6,7 @@ import com.example.llmstock.data.model.trimBatchesToTotal
 import com.example.llmstock.ui.viewmodel.ItemEditUiState
 import com.example.llmstock.ui.viewmodel.hasUnacceptableUndatedUnits
 import com.example.llmstock.ui.viewmodel.untrackedQuantity
+import com.example.llmstock.ui.viewmodel.withAutoEstimatedDates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -110,6 +111,24 @@ class BatchEditTests {
 
         val raisedToFour = untouched.copy(quantity = 4)
         assertTrue(raisedToFour.hasUnacceptableUndatedUnits)
+    }
+
+    @Test
+    fun freshDaysFilled_datesOnlyNewUndatedUnits() {
+        val form = ItemEditUiState(quantity = 3, originalUntracked = 1, freshDays = 4)
+
+        val result = form.withAutoEstimatedDates("2027-01-10")
+
+        assertEquals(1, result.untrackedQuantity)
+        assertEquals("2027-01-14", result.batches?.single()?.expiryDate)
+        assertFalse(result.hasUnacceptableUndatedUnits)
+    }
+
+    @Test
+    fun freshDaysBlank_stillRequiresADate() {
+        val form = ItemEditUiState(quantity = 2, originalUntracked = 0, category = "fresh_food")
+
+        assertTrue(form.withAutoEstimatedDates("2027-01-10").hasUnacceptableUndatedUnits)
     }
 
     @Test

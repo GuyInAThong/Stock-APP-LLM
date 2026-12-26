@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.llmstock.R
 import com.example.llmstock.data.SettingsManager
 import com.example.llmstock.data.repository.StockRepository
+import com.example.llmstock.worker.ExpiryNotificationScheduler
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,14 +27,28 @@ data class SettingsUiState(
     val lastSyncTimestamp: Long = 0L,
     val lastSyncStatus: String = "",
     val isSyncing: Boolean = false,
+    val expiryNotifications: Boolean = false,
     val feedbackMessage: UiMessage? = null
 )
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingsManager: SettingsManager,
-    private val repository: StockRepository
+    private val repository: StockRepository,
+    private val notificationScheduler: ExpiryNotificationScheduler
 ) : ViewModel() {
+
+    /** Stores the switch, then checks right away so the user sees what a notification looks like. */
+    fun setExpiryNotifications(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsManager.updateExpiryNotifications(enabled)
+            if (enabled) notificationScheduler.checkNow()
+        }
+    }
+
+    fun onNotificationsBlocked() {
+        _feedbackMessage.value = UiMessage(R.string.notifications_blocked)
+    }
 
     private val _b2KeyId = MutableStateFlow<String?>(null)
     private val _b2ApplicationKey = MutableStateFlow<String?>(null)
@@ -56,6 +71,7 @@ class SettingsViewModel @Inject constructor(
             lastSyncTimestamp = settings.lastSyncTimestamp,
             lastSyncStatus = settings.lastSyncStatus,
             isSyncing = syncPair.first,
+            expiryNotifications = settings.expiryNotifications,
             feedbackMessage = syncPair.second
         )
     }.stateIn(

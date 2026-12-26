@@ -37,7 +37,9 @@ Android home-inventory app (Jetpack Compose, MVVM). Facts → Status → To Do �
 ## 3. Reference
 
 **Data**
-- `Item`: `quantity` (synced), `batches` (JSON) split by expiry; `freshDays` = per-item period (null→category default); `warnDays` = per-item warning (null→global `expiryLeadDays`).
+- `Item`: `quantity` (synced), `batches` (JSON) split by expiry; `freshDays` = per-item period **in days** (null→category default); `warnDays` = per-item warning (null→global `expiryLeadDays`).
+- `FreshPeriod`: days/months conversion for the UI only (`monthsToDays`, `daysToMonths`, `cleanInput`, `toDays`). Months are a display unit; storage and sync stay in days.
+- `expirySummary(items, today, leadDays)` (`data/model/ExpirySummary.kt`): names of expired and soon-to-expire in-stock items; used by the notification worker.
 - `Batch`: `expiryDate`, `dateType` PRINTED|ESTIMATED, `startDate` (bought), `openedDate`. Estimated = (opened?:bought) + period; printed never recalc; new units don't merge opened.
 - `ExpiryStatus`: NONE/EXPIRED/TODAY/SOON/OK; undated=NONE; printed wins tie. Respects per-item `warnDays`.
 - `FreshnessDefaults`: fresh_food 5d, dairy_chilled 7d, cosmetics 365d, oral_care 90d. Unsourced guesses.
@@ -45,7 +47,7 @@ Android home-inventory app (Jetpack Compose, MVVM). Facts → Status → To Do �
 - Import (`LocationImport.parse`): one room per line, spots indented by space or tab, `#` comments, names merged ignoring case. Sample: `default-locations.txt`.
 - Migration 7→8 keeps old strings (`FRIDGE`, `fridge_shelf_1`); they match no room, so those items show unassigned until re-filed.
 - `StockRepository`: DAO ops, `setFreshDays`/`setWarnDays`, B2 sync. OCR results auto-set via `updateItemFreshnessIfRecognized` (preserves user override).
-- `SettingsManager`: language, B2 creds, sync status, `expiry_lead_days`, recipe prefs.
+- `SettingsManager`: language, B2 creds, sync status, `expiry_lead_days`, `expiry_notifications`, recipe prefs.
 - **`util/TextRecognitionUtil`**: ML Kit text recognition on package snapshot. Extracts: dates (DD/MM/YYYY, DD-MM-YYYY, YYYY-MM-DD, DD.MM.YYYY), freshness hints (X days/months → days). Keywords: EXPIRY, BEST BY, USE BY, CONSUMIR, VALIDADE, VALÁVEL. MESES→months. Logged on error, null-safe.
 - `util/IsoDate`: no java.time; pure Kotlin on epoch days, TZ-safe.
 
@@ -72,7 +74,8 @@ Android home-inventory app (Jetpack Compose, MVVM). Facts → Status → To Do �
 - Expiry mandatory on add; no printed→estimated from period. Multi-batch removal always asks. 
 - Recipes: local matching (no LLM), 7 starters, user API later (interface).
 - Recipe prefs: local (DataStore), not synced. Deterministic by name; expired=uncertain. Servings field ready (UI pending).
-- No category exempt from dates; 3d warning, no notifications; undated legacy grandfathered; cook takes 1/ingredient.
+- No category exempt from dates; 3d warning; undated legacy grandfathered; cook takes 1/ingredient.
+- Notifications: opt-in, one summary a day (never per item), only for stock on hand. Freshness periods may be typed in days or months, but are always stored as days so older clients keep reading them.
 
 ## 5. To Do
 
@@ -82,10 +85,18 @@ Android home-inventory app (Jetpack Compose, MVVM). Facts → Status → To Do �
 3. **B2 key encryption:** currently stored plain-text. Encrypt in DataStore using Android Keystore (EncryptedSharedPreferences pattern or DataStore encryption).
 
 **Medium Priority**
-4. **Camera frame capture:** "Scan text" button in `AddUnitDateDialog` (currently stub). Requires CameraX extension API or manual ML Kit frame processing + ML Kit vision tasks.
+4. ~~**Camera frame capture:** "Scan text" button in `AddUnitDateDialog` (currently stub).~~ — Done 24 Dec via `CameraTextPreview`.
 5. **OCR refinement:** text month names ("31 Dec", "31 Dezembro"), more date formats (12/31), Portuguese keywords (vencimento, validade, dentro de).
 6. **Unassigned items on Home:** currently only search finds them. Add filter or dedicated section.
 7. **Cook feature test:** Cook list/detail, recipe prefs, "I cooked this" on real device.
+
+**Planned (from 26 Dec plan)**
+15. ~~**Manual "Scan expiry date" button for items without a barcode**~~ — Done 26 Dec: `ExpirySection` shows it under "Set expiry date" whenever units need a date.
+16. **Name-based lookup for no-barcode items (fruit / loose produce):** add search-by-name via Open Food Facts text search + a Wikimedia/Wikipedia image fallback, surfaced from `ItemEditScreen`'s image row.
+17. ~~**Expiry notifications**~~ — Done 26 Dec (built, never seen fire on a device): `ExpiryNotificationWorker` + `ExpiryNotificationScheduler`, Settings switch, `POST_NOTIFICATIONS`.
+18. **Online-sourced category freshness defaults, user-editable:** replace hardcoded `FreshnessDefaults` with a DataStore/Room-backed map seeded from barcode-lookup categories; Settings screen to review/edit; existing per-item `freshDays` already overrides.
+19. **Broader barcode coverage:** verify ML Kit `FORMAT_ALL_FORMATS`; add Go-UPC (free tier) or Barcode Lookup API as a fallback source in `BarcodeLookup`; log "ML Kit couldn't read" vs. "read but no catalog matched" to triage the unidentified sample picture.
+20. **Speech-to-text intake (accessibility):** mic FAB → `SpeechRecognizer` → structured prompt flow ("what did you buy?", "days until it expires?") → confirmation list → stock/shopping entries. LLM extraction documented as scalable phase 2.
 
 **Low Priority**
 8. **Stale B2 lock cleanup:** set bucket lifecycle rule for old versions (B2 suggests; app handles missing versions).
@@ -163,7 +174,7 @@ app/src/main/java/com/example/llmstock/
   data/sync/   SyncEngine, SyncLock, ItemMerger, B2CloudStore, RoomLocalStore, ImageSync, B2SyncManager
   data/recipe/ RecipeModels, IngredientCatalog, RecipeMatcher, RecipeShopping, StarterRecipes
   util/        IsoDate, ImageStorageUtil, TextRecognitionUtil (ML Kit OCR)
-  worker/      AutoSync, SyncScheduler, SyncWorker
+  worker/      AutoSync, SyncScheduler, SyncWorker, ExpiryNotificationWorker, ExpiryNotificationScheduler
   ui/, di/
 app/src/test/java/  SyncFakes, 15 test files, 154 unit tests (all pass)
 app/schemas/  up to 10.json (v8: locations/sub_locations; v9: sync columns; v10: soft delete, imageKey)
@@ -173,6 +184,8 @@ app/schemas/  up to 10.json (v8: locations/sub_locations; v9: sync columns; v10:
 After every change update this file: files changed, state, dependency/schema/layout changes. Edit sections in place; no narrative. One change-log line per session.
 
 ## 8. Change Log
+- 26 Dec: **Months option, manual expiry-scan button, expiry notifications.** `data/model/FreshPeriod.kt` converts between what the user types and the stored days (1 month = 30 d, 6 = 183, 12 = 365, via `(months*365+6)/12`); `Item.freshDays` still stores **days only**, so no schema or sync-format change. New `ui/components/FreshPeriodField.kt` (number field + days/months chips, shows "= N days" for months) replaces the plain field in both the item editor (`ExpirySection`) and the Freshness screen; it re-reads the saved value only when the item key changes, so a slow save can't overwrite newer typing. A period saved as whole months reopens as months (`daysToMonths` reverses the rounding for 1..120 months; other day counts stay days). `ExpirySection` also gained the "Scan expiry date" button (closes To Do #15) — it reuses `rescanExpiryOcr()`, so it works for typed-in items with no barcode. Expiry notifications (closes To Do #17): `ExpiryNotificationWorker` (Hilt worker) posts one summary from `expirySummary(items, today, leadDays)` which respects per-item `warnDays`, skips deleted/zero-quantity/undated stock, and cancels the notification when nothing is due; `ExpiryNotificationScheduler` runs it daily from the next 09:00 (`KEEP`) and immediately when the switch is turned on; Settings switch requests `POST_NOTIFICATIONS` on API 33+ and reports "blocked" when notifications are off system-wide; `AppSettings.expiryNotifications` (DataStore, default off, not synced); `drawable/ic_notification.xml` added. The worker localizes its text itself via `LocaleHelper`, since a worker has no Activity locale. Item editor keeps one `rememberScrollState` so the form returns to the same place after the camera closes. New tests: `FreshPeriodTests` (5), `ExpirySummaryTests` (3). Build + 189 unit tests ✓; APK 84.8 MiB. **Untested on a device: no notification has actually been seen, and the months field has not been used by hand.**
+- 26 Dec: **Auto-date on save + camera cleanup (planned points 2 & 4).** `ItemEditUiState.withAutoEstimatedDates(today)` dates newly added undated units from `freshDays` when saving the editor, so filling in "Good for (days)" skips the manual expiry dialog (originalUntracked legacy stock stays undated). Barcode scanner now short-circuits to `addEstimatedUnit` (no OCR camera, no dialog) when a scanned item has `freshDays` set; also skips the OCR camera auto-launch in the item editor for the same case. `ItemEditScreen` no longer renders the form behind the OCR preview (`return@Scaffold` when `showExpiryOcrCamera`), so only one camera is bound at a time. `BarcodeScannerScreen` likewise removes the barcode preview while the OCR camera is open and rebinds it afterwards (likely cause of the freeze: the OCR preview unbound the barcode camera and nothing rebound it; **not yet confirmed on a device**). `CameraTextPreview` only: `providerHolder` + `onDispose { unbindAll() }`. Both previews: early return in the `addListener` callback when the executor is already shut down. The barcode preview accepts `startPaused` so it doesn't scan behind an open dialog. Barcode preview also re-applies `torchEnabled` on rebind so flash survives switching to the OCR camera and back. Added `BatchEditTests.freshDaysFilled_datesOnlyNewUndatedUnits` / `freshDaysBlank_stillRequiresADate`. Build + 181 unit tests ✓; APK 84.8 MiB.
 - 24 Dec: **Expiry OCR now auto-launches on scan (closes To Do #11).** Extracted the camera-based OCR preview from `BarcodeScannerScreen` into a shared `ui/components/CameraTextPreview.kt` composable. Bulk stock scanner's Add mode now jumps straight into the OCR camera the moment a known barcode is scanned (`frameMode = FrameMode.EXPIRY_OCR` set immediately, no manual "Scan expiry date" tap needed first). Item editor's post-scan flow (`ItemEditViewModel.showExpiryOcrCamera`/`onExpiryOcrDetected`/`skipExpiryOcrCamera`/`rescanExpiryOcr`) now does the same: scanning a barcode in the item editor opens the OCR camera immediately; a found date pre-fills `AddUnitDateDialog`'s priority button, "Enter manually" or no-permission falls back to the dialog with blank/estimated options, and the dialog's "Scan expiry date again" re-opens the camera. Needed a second, OCR-specific camera permission launcher in `ItemEditScreen` since the existing one was hardcoded to take a photo on grant.
 - 24 Dec: **Signing + versioning fix.** `app/build.gradle.kts` had `versionCode=1` unchanged since v1.0, so every CI-built release was rejected as an "update" by Android (same/lower versionCode blocks install). Also, CI generated a fresh debug keystore every run (different cert than local builds), which also blocks installing over an existing app. Fixed by committing `app/debug.keystore` (the dev machine's keystore) and wiring `signingConfigs.debug` to it in `build.gradle.kts`; `.gitignore` carries a `!app/debug.keystore` exception. versionCode now bumped manually per release (currently 3, v1.0.7).
 - 24 Dec: **Barcode scan UX.** `ItemEditViewModel.onBarcodeScanned`/initial-barcode-arg path now auto-applies the first successful catalog lookup (name + image) instead of requiring a manual "Apply" tap; falls back to a translated "Product {barcode}" name when no catalog has one. Added error logging (`Log.e("BarcodeLookup", ...)`) for silent lookup failures. After any barcode scan in the item editor, `showExpiryScanDialog` now surfaces `AddUnitDateDialog` so the user is prompted for an expiry date (same dialog used by the stock scanner); its "Scan expiry date" button is wired but the actual OCR camera for this specific entry point is not (see To Do #4 — pre-existing limitation, not new). `BarcodeScannerScreen`'s ML Kit `BarcodeScannerOptions` now also recognizes `FORMAT_CODABAR` (common on medication) and `FORMAT_PDF417` (medical devices, ID-style barcodes), in addition to EAN-13/8, UPC-A/E, CODE-128/39, ITF, QR, DATA_MATRIX.

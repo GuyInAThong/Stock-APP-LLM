@@ -8,7 +8,9 @@ data class AppSettings(
     val lastSyncTimestamp: Long = 0L,
     val lastSyncStatus: String = "",
     /** Days before expiry when an item starts showing "use soon". */
-    val expiryLeadDays: Int = DEFAULT_EXPIRY_LEAD_DAYS
+    val expiryLeadDays: Int = DEFAULT_EXPIRY_LEAD_DAYS,
+    /** Daily phone notification about expired and expiring stock. Off until the user allows it. */
+    val expiryNotifications: Boolean = false
 ) {
     companion object {
         const val DEFAULT_EXPIRY_LEAD_DAYS = 3
