@@ -306,5 +306,24 @@
     </plurals>
     <string name="notification_expired_names">Expirados: %1$s</string>
     <string name="notification_soon_names">Usar em breve: %1$s</string>
+    <string name="voice_add_title">Adicionar por voz</string>
+    <string name="voice_add">Adicionar por voz</string>
+    <string name="voice_start">Começar a falar</string>
+    <string name="voice_listening">A ouvir. Toque para parar.</string>
+    <string name="voice_hint">Diga o que comprou, por exemplo: três bananas boas por cinco dias e leite que expira na sexta-feira.</string>
+    <string name="voice_heard">Ouvido: %1$s</string>
+    <string name="voice_say_more">Dizer mais</string>
+    <string name="voice_clear">Limpar lista</string>
+    <string name="voice_not_understood">Não foi percebido nada. Tente novamente.</string>
+    <string name="voice_offline">O reconhecimento de voz precisa de ligação neste telemóvel.</string>
+    <string name="voice_permission_needed">É necessário acesso ao microfone para adicionar por voz.</string>
+    <string name="voice_failed">O reconhecimento de voz falhou. Tente novamente.</string>
+    <string name="voice_unavailable">Este telemóvel não tem reconhecimento de voz.</string>
+    <string name="voice_needs_date">Escolha a data de validade</string>
+    <string name="voice_existing_item">Junta a %1$s que já tem em stock</string>
+    <string name="voice_new_item">Artigo novo</string>
+    <string name="voice_estimated_date">Estimada: %1$s</string>
+    <string name="voice_printed_date">Expira %1$s</string>
+    <string name="voice_remove_row">Remover da lista</string>
 </resources>
 

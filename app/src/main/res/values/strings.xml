@@ -306,5 +306,24 @@
     </plurals>
     <string name="notification_expired_names">Expired: %1$s</string>
     <string name="notification_soon_names">Use soon: %1$s</string>
+    <string name="voice_add_title">Add by voice</string>
+    <string name="voice_add">Add by voice</string>
+    <string name="voice_start">Start speaking</string>
+    <string name="voice_listening">Listening. Tap to stop.</string>
+    <string name="voice_hint">Say what you bought, for example: two bananas good for five days and milk that expires on Friday.</string>
+    <string name="voice_heard">Heard: %1$s</string>
+    <string name="voice_say_more">Say more</string>
+    <string name="voice_clear">Clear list</string>
+    <string name="voice_not_understood">Nothing was understood. Please try again.</string>
+    <string name="voice_offline">Speech recognition needs a connection on this phone.</string>
+    <string name="voice_permission_needed">Microphone access is needed to add by voice.</string>
+    <string name="voice_failed">Speech recognition failed. Please try again.</string>
+    <string name="voice_unavailable">This phone has no speech recognition.</string>
+    <string name="voice_needs_date">Pick an expiry date</string>
+    <string name="voice_existing_item">Adds to %1$s already in stock</string>
+    <string name="voice_new_item">New item</string>
+    <string name="voice_estimated_date">Estimated: %1$s</string>
+    <string name="voice_printed_date">Expires %1$s</string>
+    <string name="voice_remove_row">Remove from list</string>
 </resources>
 

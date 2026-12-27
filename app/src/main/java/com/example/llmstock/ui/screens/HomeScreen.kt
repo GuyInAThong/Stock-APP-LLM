@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,6 +21,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
@@ -37,6 +39,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -77,6 +80,7 @@ fun HomeScreen(
     onNavigateToEditItem: (String) -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToUseSoon: () -> Unit,
+    onNavigateToVoiceAdd: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -131,8 +135,14 @@ fun HomeScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { onNavigateToAddItem(null, null) }) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_item))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                SmallFloatingActionButton(onClick = onNavigateToVoiceAdd) {
+                    Icon(Icons.Default.Mic, contentDescription = stringResource(R.string.voice_add))
+                }
+                Spacer(Modifier.height(12.dp))
+                FloatingActionButton(onClick = { onNavigateToAddItem(null, null) }) {
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_item))
+                }
             }
         }
     ) { innerPadding ->

@@ -77,7 +77,9 @@ fun interface ProductSource {
  */
 class BarcodeLookupEngine(
     private val primary: List<ProductSource>,
-    private val fallback: List<ProductSource>
+    private val fallback: List<ProductSource>,
+    /** Diagnostics sink. A parameter so this class stays free of Android and testable on the JVM. */
+    private val log: (String) -> Unit = {}
 ) {
     suspend fun lookup(barcode: String): ProductInfo? {
         val variants = barcodeVariants(barcode)
@@ -88,6 +90,8 @@ class BarcodeLookupEngine(
         for (source in fallback) {
             for (code in variants) safeFind(source, code)?.let { return it }
         }
+        // Says plainly that the code was read fine but no catalog had it; see To Do #19.
+        log("No catalog knows ${variants.joinToString("/")}")
         return null
     }
 
@@ -96,7 +100,10 @@ class BarcodeLookupEngine(
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
     } catch (e: Exception) {
-        null // network, HTTP or parse error = not in that catalog
+        // Network, HTTP or parse error: treated as "not in that catalog", but logged so a broken
+        // source is not mistaken for an unknown product.
+        log("Source failed for $code: ${e.javaClass.simpleName} ${e.message}")
+        null
     }
 }
 
@@ -149,7 +156,8 @@ class BarcodeLookupService @Inject constructor(
             openFacts(openProductsFacts, LookupSource.OPEN_PRODUCTS_FACTS),
             openLibrarySource
         ),
-        fallback = listOf(upcSource)
+        fallback = listOf(upcSource),
+        log = { android.util.Log.i("BarcodeLookup", it) }
     )
 
     suspend fun lookup(barcode: String): ProductInfo? = engine.lookup(barcode)

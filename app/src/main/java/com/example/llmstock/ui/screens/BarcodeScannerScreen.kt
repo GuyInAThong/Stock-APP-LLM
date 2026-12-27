@@ -323,21 +323,10 @@ private fun CameraBarcodePreview(
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
+    // Every format ML Kit knows, including CODE_93 and AZTEC which the explicit list left out.
     val barcodeScanner = remember {
         val options = BarcodeScannerOptions.Builder()
-            .setBarcodeFormats(
-                Barcode.FORMAT_EAN_13,
-                Barcode.FORMAT_EAN_8,
-                Barcode.FORMAT_UPC_A,
-                Barcode.FORMAT_UPC_E,
-                Barcode.FORMAT_CODE_128,
-                Barcode.FORMAT_CODE_39,
-                Barcode.FORMAT_ITF,
-                Barcode.FORMAT_QR_CODE,
-                Barcode.FORMAT_DATA_MATRIX,
-                Barcode.FORMAT_CODABAR,         // Medication, food products
-                Barcode.FORMAT_PDF417           // Medical devices, complex barcodes
-            )
+            .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
             .build()
         BarcodeScanning.getClient(options)
     }
@@ -377,9 +366,12 @@ private fun CameraBarcodePreview(
                                 )
                                 barcodeScanner.process(image)
                                     .addOnSuccessListener { barcodes ->
-                                        val value = barcodes.firstOrNull { !it.rawValue.isNullOrBlank() }?.rawValue
+                                        val barcode = barcodes.firstOrNull { !it.rawValue.isNullOrBlank() }
+                                        val value = barcode?.rawValue
                                         if (!value.isNullOrBlank() && !detected) {
                                             detected = true
+                                            // Tells "the code was read" apart from "no catalog knew it".
+                                            Log.i("BarcodeScanner", "Read $value (format ${barcode.format})")
                                             onBarcodeDetected(value)
                                         }
                                     }

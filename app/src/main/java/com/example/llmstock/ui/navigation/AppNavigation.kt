@@ -38,6 +38,7 @@ import com.example.llmstock.ui.screens.ItemEditScreen
 import com.example.llmstock.ui.screens.LocationItemsScreen
 import com.example.llmstock.ui.screens.LocationsScreen
 import com.example.llmstock.ui.screens.SettingsScreen
+import com.example.llmstock.ui.screens.VoiceAddScreen
 
 object Routes {
     const val HOME = "home"
@@ -52,6 +53,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val FRESHNESS = "settings/freshness"
     const val LOCATIONS = "settings/locations"
+    const val VOICE_ADD = "voice"
     const val SCANNER = "scanner"
     const val STOCK_SCANNER = "scanner?stock=true"
     const val COOK = "cook"
@@ -167,8 +169,13 @@ private fun AppNavHost(navController: androidx.navigation.NavHostController) {
                 },
                 onNavigateToEditItem = { id -> navController.navigate(Routes.itemEdit(id)) },
                 onNavigateToSettings = { navController.navigate(Routes.SETTINGS) },
-                onNavigateToUseSoon = { navController.navigate(Routes.USE_SOON) }
+                onNavigateToUseSoon = { navController.navigate(Routes.USE_SOON) },
+                onNavigateToVoiceAdd = { navController.navigate(Routes.VOICE_ADD) }
             )
+        }
+
+        composable(Routes.VOICE_ADD) {
+            VoiceAddScreen(onNavigateBack = { navController.popBackStack() })
         }
 
         composable(
