@@ -53,6 +53,14 @@ class FreshnessViewModel @Inject constructor(
     val expiryLeadDays: StateFlow<Int> = settingsManager.expiryLeadDaysFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings.DEFAULT_EXPIRY_LEAD_DAYS)
 
+    /** Null until loaded, so the category fields never start from an empty value that is not real. */
+    val categoryDefaults: StateFlow<Map<String, Int>?> = settingsManager.categoryFreshDaysFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setCategoryFreshDays(categoryKey: String, text: String) {
+        viewModelScope.launch { settingsManager.updateCategoryFreshDays(categoryKey, parseFreshDaysInput(text)) }
+    }
+
     fun setFreshDays(itemId: String, text: String) {
         viewModelScope.launch { repository.setFreshDays(itemId, parseFreshDaysInput(text)) }
     }

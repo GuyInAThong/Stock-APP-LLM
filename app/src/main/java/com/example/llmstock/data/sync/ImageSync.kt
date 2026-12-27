@@ -5,7 +5,9 @@ import com.example.llmstock.data.local.ItemDao
 import com.example.llmstock.util.ImageStorageUtil
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import com.example.llmstock.di.ApiModule
 import java.io.File
+import java.net.HttpURLConnection
 import java.net.URL
 import javax.inject.Inject
 
@@ -23,7 +25,7 @@ class ImageSync @Inject constructor(
             val source = item.imageUrl ?: return@forEach
             skippingFailures {
                 val original = when {
-                    isWebUrl(source) -> URL(source).openStream().use { it.readBytes() }
+                    isWebUrl(source) -> readWebBytes(source)
                     isLocalPath(source) -> localFile(source).takeIf { it.exists() }?.readBytes()
                     else -> null
                 } ?: return@skippingFailures
@@ -61,6 +63,19 @@ class ImageSync @Inject constructor(
     }
 
     private fun localFile(path: String) = File(path.removePrefix("file://"))
+
+    /** Wikimedia answers 403 to downloads that do not identify the app, so the User-Agent is required. */
+    private fun readWebBytes(source: String): ByteArray =
+        (URL(source).openConnection() as HttpURLConnection).run {
+            setRequestProperty("User-Agent", ApiModule.USER_AGENT)
+            connectTimeout = 30_000
+            readTimeout = 60_000
+            try {
+                inputStream.use { it.readBytes() }
+            } finally {
+                disconnect()
+            }
+        }
 
     private suspend fun skippingFailures(block: suspend () -> Unit) {
         try {

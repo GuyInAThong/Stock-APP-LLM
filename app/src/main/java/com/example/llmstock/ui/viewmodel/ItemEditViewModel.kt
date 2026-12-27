@@ -3,7 +3,9 @@ package com.example.llmstock.ui.viewmodel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.llmstock.R
 import com.example.llmstock.api.BarcodeLookupService
+import com.example.llmstock.api.ImageSearchService
 import com.example.llmstock.api.LookupSource
 import com.example.llmstock.data.local.StoreListConverter
 import com.example.llmstock.data.model.Batch
@@ -21,6 +23,7 @@ import com.example.llmstock.data.model.Store
 import com.example.llmstock.data.repository.LocationRepository
 import com.example.llmstock.data.repository.StockRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +32,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 
@@ -69,6 +73,9 @@ data class ItemEditUiState(
     val lookupResult: OpenFoodFactsLookupResult? = null,
     val onlineImages: List<String> = emptyList(),
     val showingOnlineImages: Boolean = false,
+    val imageSearchInProgress: Boolean = false,
+    /** String resource explaining why a picture search showed nothing; null = nothing to say. */
+    val imageSearchMessage: Int? = null,
     /** If true, show the expiry date dialog after barcode scan */
     val showExpiryScanDialog: Boolean = false,
     /** If true, the OCR camera is active (auto-launched right after a barcode scan). */
@@ -120,7 +127,8 @@ class ItemEditViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: StockRepository,
     private val locationRepository: LocationRepository,
-    private val barcodeLookup: BarcodeLookupService
+    private val barcodeLookup: BarcodeLookupService,
+    private val imageSearch: ImageSearchService
 ) : ViewModel() {
 
     private val itemIdArg: String? = savedStateHandle.get<String>("itemId")
@@ -359,6 +367,32 @@ class ItemEditViewModel @Inject constructor(
                 onlineImageUrl = imageUrl,
                 selectedOnlineImage = imageUrl
             )
+        }
+    }
+
+    /** Looks for pictures by the typed name, for items without a barcode. The user picks one; nothing is applied. */
+    fun searchImagesByName() {
+        val name = _uiState.value.name.trim()
+        if (name.isEmpty() || _uiState.value.imageSearchInProgress) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(imageSearchInProgress = true, imageSearchMessage = null) }
+            try {
+                val images = imageSearch.search(name, Locale.getDefault().language)
+                _uiState.update {
+                    it.copy(
+                        onlineImages = images,
+                        showingOnlineImages = images.isNotEmpty(),
+                        imageSearchMessage = if (images.isEmpty()) R.string.image_search_empty else null
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("ImageSearch", "Picture search failed", e)
+                _uiState.update { it.copy(imageSearchMessage = R.string.image_search_failed) }
+            } finally {
+                _uiState.update { it.copy(imageSearchInProgress = false) }
+            }
         }
     }
 

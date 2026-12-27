@@ -1,6 +1,7 @@
 package com.example.llmstock.di
 
 import com.example.llmstock.api.B2ApiService
+import com.example.llmstock.api.ImageSearchApiService
 import com.example.llmstock.api.OpenFoodFactsApiService
 import com.example.llmstock.api.OpenLibraryApiService
 import com.example.llmstock.api.UpcItemDbApiService
@@ -29,7 +30,8 @@ object ApiModule {
     private const val OPEN_PET_FOOD_FACTS_BASE_URL = "https://world.openpetfoodfacts.org/"
     private const val OPEN_LIBRARY_BASE_URL = "https://openlibrary.org/"
     private const val UPCITEMDB_BASE_URL = "https://api.upcitemdb.com/"
-    private const val USER_AGENT = "LLMStock/1.0 (Android; contact: llmstock@example.com)"
+    /** Wikimedia refuses picture downloads without a real contact address here. */
+    const val USER_AGENT = "LLMStock/1.0 (https://github.com/GuyInAThong/Stock-APP-LLM)"
 
     @Provides
     @Singleton
@@ -130,6 +132,12 @@ object ApiModule {
     fun provideOpenFoodFactsApiService(@Named("openfoodfacts") retrofit: Retrofit): OpenFoodFactsApiService {
         return retrofit.create(OpenFoodFactsApiService::class.java)
     }
+
+    /** Its calls use absolute URLs, so the base URL here is only a formality. */
+    @Provides
+    @Singleton
+    fun provideImageSearchApiService(okHttpClient: OkHttpClient, gson: Gson): ImageSearchApiService =
+        lookupRetrofit(OPEN_FOOD_FACTS_BASE_URL, okHttpClient, gson).create(ImageSearchApiService::class.java)
 
     @Provides
     @Singleton

@@ -179,6 +179,11 @@
     <string name="settings_freshness_empty">Ainda sem artigos.</string>
     <string name="fresh_days_unit">dias</string>
     <string name="fresh_months_unit">meses</string>
+    <string name="category_fresh_label">Predefinição desta categoria</string>
+    <string name="category_fresh_built_in">Vazio usa os %1$d dias incluídos na aplicação, uma estimativa aproximada.</string>
+    <string name="image_search_by_name">Procurar imagens pelo nome</string>
+    <string name="image_search_empty">Nenhuma imagem encontrada para este nome.</string>
+    <string name="image_search_failed">A procura de imagens falhou. Verifique a ligação e tente novamente.</string>
     <string name="fresh_months_as_days">= %1$d dias</string>
     <string name="fresh_days_default_short">Predefinição: %1$d</string>
     <string name="fresh_days_not_set">Não definido</string>

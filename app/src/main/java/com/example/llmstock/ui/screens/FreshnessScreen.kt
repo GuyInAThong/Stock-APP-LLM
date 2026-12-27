@@ -59,6 +59,7 @@ fun FreshnessScreen(
 ) {
     val groups by viewModel.groups.collectAsStateWithLifecycle()
     val expiryLeadDays by viewModel.expiryLeadDays.collectAsStateWithLifecycle()
+    val categoryDefaults by viewModel.categoryDefaults.collectAsStateWithLifecycle()
     val language = java.util.Locale.getDefault().language
     Scaffold(
         topBar = {
@@ -111,9 +112,23 @@ fun FreshnessScreen(
                         modifier = Modifier.padding(top = 12.dp)
                     )
                 }
+                categoryDefaults?.let { defaults ->
+                    item(key = "d_" + group.category.key) {
+                        val builtIn = FreshnessDefaults.builtIn(group.category.key)
+                        FreshPeriodField(
+                            itemKey = group.category.key,
+                            days = defaults[group.category.key],
+                            label = stringResource(R.string.category_fresh_label),
+                            onDaysChange = { viewModel.setCategoryFreshDays(group.category.key, it) },
+                            hint = builtIn?.let { stringResource(R.string.category_fresh_built_in, it) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
                 items(group.items, key = { it.id }) { item ->
                     FreshnessRow(
                         item = item,
+                        default = FreshnessDefaults.forCategory(item.category, categoryDefaults.orEmpty()),
                         globalLeadDays = expiryLeadDays,
                         onFreshDaysChange = { viewModel.setFreshDays(item.id, it) },
                         onWarnDaysChange = { viewModel.setWarnDays(item.id, it) },
@@ -170,12 +185,12 @@ private fun ExpiryLeadDaysCard(leadDays: Int, onChange: (Int) -> Unit) {
 @Composable
 private fun FreshnessRow(
     item: Item,
+    default: Int?,
     globalLeadDays: Int,
     onFreshDaysChange: (String) -> Unit,
     onWarnDaysChange: (String) -> Unit,
     onAutoRestockChange: (Boolean) -> Unit
 ) {
-    val default = FreshnessDefaults.forCategory(item.category)
     // Local text is the source of truth while typing. Keyed on the id only: re-keying on the saved value would
     // overwrite the field with a stale value when a fast typist's earlier keystroke finishes saving.
     var warnText by remember(item.id) { mutableStateOf(item.warnDays?.toString().orEmpty()) }

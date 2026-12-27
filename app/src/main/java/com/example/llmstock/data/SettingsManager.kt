@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.llmstock.data.model.FreshnessDefaults
 import com.example.llmstock.data.recipe.Allergen
 import com.example.llmstock.data.recipe.Diet
 import com.example.llmstock.data.recipe.RecipePreferences
@@ -33,6 +34,7 @@ class SettingsManager(private val context: Context) {
         val SYNC_LAST_SUCCESS = longPreferencesKey("sync_last_success")
         val EXPIRY_LEAD_DAYS = intPreferencesKey("expiry_lead_days")
         val EXPIRY_NOTIFICATIONS = booleanPreferencesKey("expiry_notifications")
+        val CATEGORY_FRESH_DAYS = stringSetPreferencesKey("category_fresh_days")
         val RECIPE_DIETS = stringSetPreferencesKey("recipe_diets")
         val RECIPE_ALLERGIES = stringSetPreferencesKey("recipe_allergies")
         val RECIPE_DISLIKES = stringSetPreferencesKey("recipe_dislikes")
@@ -67,6 +69,19 @@ class SettingsManager(private val context: Context) {
                 .coerceIn(0, AppSettings.MAX_EXPIRY_LEAD_DAYS),
             expiryNotifications = preferences[EXPIRY_NOTIFICATIONS] ?: false
         )
+    }
+
+    /** The user's own freshness period per category, in days. */
+    val categoryFreshDaysFlow: Flow<Map<String, Int>> =
+        context.dataStore.data.map { FreshnessDefaults.decode(it[CATEGORY_FRESH_DAYS].orEmpty()) }
+
+    /** Sets one category's period; null goes back to the built-in one. */
+    suspend fun updateCategoryFreshDays(categoryKey: String, days: Int?) {
+        context.dataStore.edit { p ->
+            val current = FreshnessDefaults.decode(p[CATEGORY_FRESH_DAYS].orEmpty())
+            p[CATEGORY_FRESH_DAYS] =
+                FreshnessDefaults.encode(if (days == null) current - categoryKey else current + (categoryKey to days))
+        }
     }
 
     suspend fun updateExpiryNotifications(enabled: Boolean) {

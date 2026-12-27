@@ -179,6 +179,11 @@
     <string name="settings_freshness_empty">No items yet.</string>
     <string name="fresh_days_unit">days</string>
     <string name="fresh_months_unit">months</string>
+    <string name="category_fresh_label">Default for this category</string>
+    <string name="category_fresh_built_in">Blank uses the built-in %1$d days, a rough estimate.</string>
+    <string name="image_search_by_name">Find pictures by name</string>
+    <string name="image_search_empty">No pictures found for this name.</string>
+    <string name="image_search_failed">Picture search failed. Check the connection and try again.</string>
     <string name="fresh_months_as_days">= %1$d days</string>
     <string name="fresh_days_default_short">Default: %1$d</string>
     <string name="fresh_days_not_set">Not set</string>

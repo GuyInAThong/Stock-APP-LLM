@@ -572,6 +572,26 @@ private fun ItemEditForm(
                 Text(stringResource(R.string.choose_gallery))
             }
         }
+        OutlinedButton(
+            onClick = viewModel::searchImagesByName,
+            enabled = uiState.name.isNotBlank() && !uiState.imageSearchInProgress,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            if (uiState.imageSearchInProgress) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            } else {
+                Icon(Icons.Default.ImageSearch, contentDescription = null)
+            }
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.image_search_by_name))
+        }
+        uiState.imageSearchMessage?.let {
+            Text(
+                text = stringResource(it),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         if (!uiState.imageUrl.isNullOrBlank()) {
             TextButton(onClick = { viewModel.onImageSelected(null) }) {
                 Text(stringResource(R.string.remove_image), color = MaterialTheme.colorScheme.error)

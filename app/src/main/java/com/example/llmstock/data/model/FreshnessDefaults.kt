@@ -20,8 +20,26 @@ object FreshnessDefaults {
         "oral_care" to 90
     )
 
-    fun forCategory(categoryKey: String?): Int? =
-        if (categoryKey.isNullOrBlank()) null else DAYS_BY_CATEGORY[Category.keyForStoredValue(categoryKey)]
+    /** The user's own category periods (category key to days). Kept current from settings by the application. */
+    @Volatile
+    var overrides: Map<String, Int> = emptyMap()
+
+    /** The user's period for this category if set, otherwise the built-in one, otherwise null. */
+    fun forCategory(categoryKey: String?, userDefaults: Map<String, Int> = overrides): Int? {
+        if (categoryKey.isNullOrBlank()) return null
+        val key = Category.keyForStoredValue(categoryKey)
+        return userDefaults[key] ?: DAYS_BY_CATEGORY[key]
+    }
+
+    fun builtIn(categoryKey: String): Int? = DAYS_BY_CATEGORY[categoryKey]
+
+    /** Settings format: one "key=days" entry per category. Damaged entries are skipped. */
+    fun encode(values: Map<String, Int>): Set<String> = values.map { "${it.key}=${it.value}" }.toSet()
+
+    fun decode(entries: Set<String>): Map<String, Int> = entries.mapNotNull { entry ->
+        val days = entry.substringAfter('=', "").toIntOrNull()?.takeIf { it in 1..MAX_DAYS }
+        days?.let { entry.substringBefore('=') to it }
+    }.toMap()
 
     /** Longest period a user may enter; keeps date arithmetic and the UI sane. */
     const val MAX_DAYS = 3650
