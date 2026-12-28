@@ -56,6 +56,11 @@ data class NormalizedAmount(val value: Double, val dimension: Dimension) {
  * A canonical ingredient. [aliases] are matched against stock item names after [IngredientCatalog.normalize]
  * (lowercase, accents removed), as whole words. A [staple] (salt, oil, ...) is often not tracked in stock, so a
  * missing staple reads as "uncertain" rather than "missing".
+ *
+ * [blockers] are normalized whole words that, when present in the item name, disqualify this ingredient from
+ * matching. Needed because "milk" is a whole word in "milk mouse" (a candy) and "honey" in "Cashew Honey &
+ * Salt" (a flavoured nut mix): the alias is correct but the item is not the ingredient itself. Blockers are
+ * accent-free and matched the same way as aliases.
  */
 data class Ingredient(
     val id: String,
@@ -66,7 +71,8 @@ data class Ingredient(
     val animal: AnimalSource = AnimalSource.NONE,
     val staple: Boolean = false,
     /** Seeds a new shopping-list item's category; rooms are user-defined now, so no default location. */
-    val category: String = "pantry"
+    val category: String = "pantry",
+    val blockers: List<String> = emptyList()
 ) {
     fun localizedName(language: String): String = if (language.startsWith("pt")) namePt else nameEn
 }

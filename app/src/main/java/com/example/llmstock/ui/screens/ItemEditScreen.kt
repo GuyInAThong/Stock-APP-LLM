@@ -165,6 +165,39 @@ fun ItemEditScreen(
                 } else {
                     LaunchedEffect(Unit) { ocrCameraPermissionLauncher.launch(Manifest.permission.CAMERA) }
                 }
+                // The barcode lookup runs in the background while this camera is up; the user needs to know
+                // right away when the scanned code was not recognized, instead of silently falling back to a
+                // "Product {barcode}" placeholder name with no feedback at all.
+                when (uiState.lookupResult) {
+                    is OpenFoodFactsLookupResult.NotFound -> {
+                        Surface(
+                            modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp, start = 16.dp, end = 16.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                                Text(stringResource(R.string.lookup_not_found), style = MaterialTheme.typography.bodyMedium)
+                                Text(stringResource(R.string.barcode_catalog_limitation), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    OpenFoodFactsLookupResult.Error -> {
+                        Surface(
+                            modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp, start = 16.dp, end = 16.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.lookup_failed),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
+                    else -> {}
+                }
                 Column(
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally

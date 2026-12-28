@@ -51,6 +51,25 @@ class RecipeCatalogTests {
     }
 
     @Test
+    fun bestMatch_blockersPreventFalsePositivesOnFlavouredSnacks() {
+        // Reported bug: "Milk Mouse" candy was read as milk, "Cashew-Peanut-Mix Honey & Salt" as honey and salt.
+        assertNull(IngredientCatalog.bestMatch("Milk Mouse"))
+        assertNull(IngredientCatalog.bestMatch("Cashew-Peanut-Mix Honey & Salt"))
+        assertFalse(IngredientCatalog.matches(IngredientCatalog.byId("milk")!!, "Milk Mouse"))
+        assertFalse(IngredientCatalog.matches(IngredientCatalog.byId("honey")!!, "Cashew-Peanut-Mix Honey & Salt"))
+        assertFalse(IngredientCatalog.matches(IngredientCatalog.byId("salt")!!, "Cashew-Peanut-Mix Honey & Salt"))
+        // Real milk, honey and salt still match without any blocker words present.
+        assertTrue(IngredientCatalog.matches(IngredientCatalog.byId("milk")!!, "Whole milk"))
+        assertTrue(IngredientCatalog.matches(IngredientCatalog.byId("honey")!!, "Mel de abelha"))
+        assertTrue(IngredientCatalog.matches(IngredientCatalog.byId("salt")!!, "Sal fino"))
+        // Other common flavoured/nut-mix false positives.
+        assertNull(IngredientCatalog.bestMatch("Milk chocolate bar"))
+        assertNull(IngredientCatalog.bestMatch("Peanut butter cookies"))
+        assertNull(IngredientCatalog.bestMatch("Honey roasted almonds"))
+        assertNull(IngredientCatalog.bestMatch("Sugar free gum"))
+    }
+
+    @Test
     fun units_convertMetricOnly() {
         assertEquals(NormalizedAmount(1500.0, Dimension.MASS), NormalizedAmount.of(1.5, RecipeUnit.KG))
         assertEquals(NormalizedAmount(250.0, Dimension.VOLUME), NormalizedAmount.of(0.25, RecipeUnit.L))
